@@ -119,15 +119,15 @@ Assumptions we chose for gaps in the brief (repeat them in the README):
 - [x] Brief analysed
 - [x] Next.js scaffold moved to `frontend/`
 - [x] Backend skeleton: health route, JSON errors, env validation
-- [ ] GitHub remote under **PiyushG-git** (gh CLI is logged in as a different account; user must `gh auth login` as PiyushG-git)
+- [x] GitHub remote github.com/PiyushG-git/returndesk (repo-local credential helper pins pushes to PiyushG-git)
 - [x] Core-logic approach judged and chosen (ADR 0001)
 - [x] Prisma schema + migration with constraints, verified with direct SQL attacks; local Postgres in Docker
-- [ ] Supabase project connected (needs the user's connection strings)
-- [ ] Borrowed from the 5-way comparison: `request_events` with actor (human/ai + name) instead of status-only history;
-      seed through the service; race test (5 parallel identical creates, exactly one wins)
-- [ ] Seed script
-- [ ] API: list/search, create, get, correct, transition, remove, notes
-- [ ] Frontend: list, detail, create/edit, actions, notes, all states, 375px
+- [x] Supabase connected (password URL-encoded), migrations deployed, seed loaded (38 visible / 2 removed)
+- [x] Borrowed from the 5-way comparison: `request_events` with actor, seed through the service, race tests
+- [x] Seed script (`npm run db:setup` = migrate deploy + seed)
+- [x] API: list/search, create, get, correct, transition, remove, notes, meta; 57 integration tests passing
+- [x] Frontend: list, detail, create/edit, actions, notes, history, all states (build + lint clean)
+- [ ] Click-through in a real browser incl. 375px (not done by Claude: no browser tool)
 - [ ] Deploy (frontend + backend + Supabase), README, hours spent
 - [ ] Optional, last: AI helper (PDF Approach 2, lightest form). Check first that structured output does not rely on
       forced tool_choice, which current Claude models reject with a 400
