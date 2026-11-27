@@ -1,0 +1,141 @@
+# ReturnDesk: project memory
+
+Living memory for this repo, loaded automatically by Claude Code. Read it first.
+Update **Decisions** and **Progress** whenever something changes. Keep it short and true.
+
+## What this is
+
+Take-home for Frido's Software Developer Intern role (24 h). The brief is
+`../ReturnDesk_Assignment_2.pdf`, deliberately kept **outside** the repo.
+Support agents raise return requests against orders and work them through
+review, decision (refund / replacement / store credit) and close-out, leaving notes.
+
+Scoring: business rules 25 · data model 20 · API 20 · frontend 20 · code quality 10 · submission 5.
+Instant fail: data not in Postgres · README that can't be followed · README claiming
+unbuilt features · copied code the candidate can't explain.
+
+## Non-negotiables from the brief
+
+- Next.js App Router + React, Node.js backend, PostgreSQL, Tailwind. TypeScript.
+- No CRUD/admin/ticketing template repos. No auto-generated BaaS CRUD: Supabase is
+  **only a Postgres host** (via Prisma). Never use supabase-js / PostgREST for data.
+- Every business rule enforced **on the server**; reviewers call the API directly.
+- Search, filters, sort and paging all happen in SQL, together.
+- Seed: at least 30 *visible* requests covering every status and every reason, notes on some,
+  runnable on an empty database.
+- Refusals: honest HTTP status + consistent JSON body. Never 200-with-error, never HTML,
+  never 500 for something anticipated.
+- Commit as you go; deployed URL + public GitHub repo; README honest about what is done.
+
+## Repo layout and architecture
+
+```
+returndesk/
+  backend/    Express 5 + TypeScript (ESM, TS 7) + Prisma + Postgres (Supabase). MVC.
+  frontend/   Next.js 16 App Router + React 19 + Tailwind 4. Feature-based.
+  CLAUDE.md   this file
+```
+
+### Backend (MVC): `backend/src/`
+
+| Folder | Responsibility | Must not |
+|---|---|---|
+| `routes/` | Wire URL + method to a controller | contain logic |
+| `controllers/` | Parse + validate HTTP input (zod), call one service, render a view | touch Prisma |
+| `services/` | Business rules + transaction boundaries (the only home of rules) | know about req/res |
+| `models/` | Data access with Prisma, one file per table/aggregate | make business decisions |
+| `views/` | JSON presenters: DB row to API DTO (incl. `allowedActions`) | query the DB |
+| `domain/` | Pure TS: enums, status policy, labels | import Express or Prisma |
+| `errors/` | `AppError` + the one code-to-HTTP-status catalogue (`app-error.ts`) | |
+| `middlewares/` | error handler, not-found, request guards | |
+| `config/` | env parsing (zod), Prisma client | |
+
+### Frontend (feature-based): `frontend/src/`
+
+- `app/`: routes only; pages compose features.
+- `features/<feature>/{api,components,hooks,types}`: e.g. `requests/`, `notes/`.
+  Features don't import from each other; compose them in `app/`.
+- `components/ui/`: shared, domain-agnostic primitives. `lib/`: API client, utils.
+- The UI renders the server's `allowedActions`; it never re-implements business rules.
+- Next.js 16 differs from older versions: read `frontend/node_modules/next/dist/docs/`
+  before writing Next code (see `frontend/AGENTS.md`).
+
+## Business rules (server-enforced)
+
+| Status | Can move to | Edit details | Remove | Add note | Live (rule 3) |
+|---|---|---|---|---|---|
+| OPEN | IN_REVIEW | yes | yes | yes | yes |
+| IN_REVIEW | APPROVED*, REJECTED | yes | no | yes | yes |
+| APPROVED | COMPLETED | no | no | yes | yes |
+| REJECTED | (final) | no | yes | yes | no |
+| COMPLETED | (final) | no | no | yes | no |
+
+\* APPROVED needs a resolution: REFUND with amount > 0, or REPLACEMENT / STORE_CREDIT with no amount.
+Open to Rejected is illegal; so is any same-status move.
+
+Assumptions we chose for gaps in the brief (repeat them in the README):
+- Removed (soft-deleted) requests are not live, and are 404 everywhere (GET, edit, transition, notes, second DELETE).
+- Uniqueness key for rule 3 is (order number, item SKU), normalised with trim + uppercase.
+- Customer details are snapshotted on the request (a shared customers table would let edits leak into locked requests).
+- Resolution is chosen at approval and fixed afterwards. A refund amount sent with a non-refund resolution is refused (422), not dropped.
+- "Locked" covers every request field: customer, order, item, quantity, reason.
+- No login; the public demo is open. Email required, phone optional.
+
+## API conventions
+
+- Success: `{ "data": ... }`, lists add `"meta": { page, pageSize, total, totalPages }`.
+- Error: `{ "error": { "code", "message", "details"? } }`; codes live in `backend/src/errors/app-error.ts`.
+- 400 malformed · 404 missing/removed · 409 conflicts with current state · 422 field validation · 500 bugs only.
+- Status changes go through `POST /api/requests/:ref/transitions`, never through PATCH.
+  Request schemas are strict: unknown fields (e.g. `status`, `reference`) are rejected.
+
+## Working agreements
+
+- **Commit after every logical step** (the user tracks progress through git history).
+  Conventional messages (`feat(backend): ...`, `chore: ...`). Author is `PiyushG-git`.
+- Never commit `.env`; keep every variable in the app's `.env.example`.
+- The README only claims what works. Update it when a feature lands.
+- The user must be able to explain every line in the technical round: prefer plain, readable code.
+- Redis, LangChain and LLMs are **not used**: no requirement needs them, and each adds infra and failure modes.
+
+## Decisions log
+
+| Date | Decision | Why | Rejected |
+|---|---|---|---|
+| 2026-11-28 | Separate `backend/` (Express) and `frontend/` (Next.js) apps | User's choice; clean split, MVC backend | Next.js route handlers in one app |
+| 2026-11-28 | Supabase as Postgres host only, accessed through Prisma | Brief bans BaaS auto-CRUD | supabase-js / PostgREST |
+| 2026-11-28 | One error catalogue mapping code to HTTP status | Consistent, auditable status codes | Status codes scattered in controllers |
+| 2026-11-28 | No Redis / LangChain / LLM | No requirement needs them | Adding them for show |
+| pending | Core-logic approach: A app-layer policy + DB guards / B DB triggers / C event log | Three design agents, then judged | |
+
+## Progress
+
+- [x] Brief analysed
+- [x] Next.js scaffold moved to `frontend/`
+- [x] Backend skeleton: health route, JSON errors, env validation
+- [ ] GitHub remote under **PiyushG-git** (gh CLI is logged in as a different account; user must `gh auth login` as PiyushG-git)
+- [ ] Core-logic approach judged and chosen
+- [ ] Prisma schema + migration with constraints; local Postgres (Docker) + Supabase
+- [ ] Seed script
+- [ ] API: list/search, create, get, correct, transition, remove, notes
+- [ ] Frontend: list, detail, create/edit, actions, notes, all states, 375px
+- [ ] Deploy (frontend + backend + Supabase), README, hours spent
+
+## Commands
+
+```bash
+# backend
+cd backend && npm install && cp .env.example .env
+npm run dev         # http://localhost:4000/api/health
+npm run typecheck && npm run build
+# frontend
+cd frontend && npm install && npm run dev   # http://localhost:3000
+```
+
+## Gotchas
+
+- Postgres CHECK constraints pass when the expression is NULL: write rules with `CASE` / `IS NOT NULL`.
+- `pg` returns `bigint`, `numeric` and `count(*)` as strings.
+- Order by a unique tiebreaker (`id`) after any sort column, or pages repeat or skip rows.
+- Escape `%` and `_` in search terms; whitelist sort columns.
+- create-next-app's `.gitignore` ignores `.env*`; `!.env.example` re-includes the template.
