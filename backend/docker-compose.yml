@@ -1,0 +1,22 @@
+# Local PostgreSQL for development and tests. The deployed app uses Supabase.
+# Start it with `npm run db:up` (waits until the database accepts connections).
+services:
+  db:
+    image: postgres:17-alpine # same major version as new Supabase projects
+    container_name: returndesk-db
+    environment:
+      POSTGRES_USER: returndesk
+      POSTGRES_PASSWORD: returndesk
+      POSTGRES_DB: returndesk
+    ports:
+      - "5433:5432" # host port 5433 avoids clashing with a locally installed Postgres
+    volumes:
+      - returndesk-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U returndesk -d returndesk"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  returndesk-pgdata:

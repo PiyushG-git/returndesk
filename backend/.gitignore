@@ -1,0 +1,10 @@
+# Backend-specific ignores (the repo root .gitignore covers node_modules, .env, dist).
+
+# Prisma Client is generated from prisma/schema.prisma on `npm install` (postinstall).
+/src/generated/
+
+# AI-assistant skill files that `prisma init` drops into the project; local reference only.
+/.agents/
+/.claude/
+/.windsurf/
+/skills-lock.json
