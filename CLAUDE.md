@@ -92,7 +92,8 @@ Assumptions we chose for gaps in the brief (repeat them in the README):
 ## Working agreements
 
 - **Commit after every logical step** (the user tracks progress through git history).
-  Conventional messages (`feat(backend): ...`, `chore: ...`). Author is `PiyushG-git`.
+  Conventional messages (`feat(backend): ...`, `chore: ...`). Author is `PiyushG-git` only:
+  **no `Co-Authored-By` or any Claude attribution lines** in commit messages (user's explicit rule).
 - Never commit `.env`; keep every variable in the app's `.env.example`.
 - The README only claims what works. Update it when a feature lands.
 - The user must be able to explain every line in the technical round: prefer plain, readable code.
