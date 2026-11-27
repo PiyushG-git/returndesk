@@ -1,6 +1,6 @@
 'use client';
 
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, type ReactNode, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Alert } from '@/components/ui/feedback';
 import { Field, Input, Select } from '@/components/ui/field';
@@ -24,6 +24,8 @@ interface Props {
   submitLabel: string;
   onSubmit: (values: RequestDetailsInput) => Promise<void>;
   onCancel?: () => void;
+  /** Extra sections shown before the buttons (e.g. photo picking when raising a request). */
+  children?: ReactNode;
 }
 
 /**
@@ -31,7 +33,7 @@ interface Props {
  * fields are filled in; the server is the authority, and its message for
  * each field is shown next to that field.
  */
-export function RequestForm({ initial = EMPTY, submitLabel, onSubmit, onCancel }: Props) {
+export function RequestForm({ initial = EMPTY, submitLabel, onSubmit, onCancel, children }: Props) {
   const { reasons } = useMeta();
   const [values, setValues] = useState<RequestDetailsInput>(initial);
   const [error, setError] = useState<ApiError | null>(null);
@@ -105,6 +107,8 @@ export function RequestForm({ initial = EMPTY, submitLabel, onSubmit, onCancel }
           </Select>
         </Field>
       </fieldset>
+
+      {children}
 
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         {onCancel && (
