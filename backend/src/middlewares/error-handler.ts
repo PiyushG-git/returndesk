@@ -9,8 +9,11 @@ import { AppError } from '../errors/app-error.js';
 export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   const appError = toAppError(err);
 
-  if (appError.status >= 500) {
+  // Bugs get a full stack trace; an anticipated outage (e.g. the AI service is busy) gets one line.
+  if (appError.code === 'INTERNAL_ERROR') {
     console.error(err);
+  } else if (appError.status >= 500) {
+    console.warn(`${appError.code}: ${appError.message}`);
   }
 
   res.status(appError.status).json({

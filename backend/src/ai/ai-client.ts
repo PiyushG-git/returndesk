@@ -32,45 +32,57 @@ class OpenRouterClient implements AiClient {
     readonly model: string,
   ) {}
 
-  async completeJson<T extends z.ZodType>({ name, system, user, schema }: JsonRequest<T>): Promise<z.output<T>> {
-    let response: Response;
+  private async send(body: string): Promise<Response> {
     try {
-      response = await fetch(OPENROUTER_URL, {
+      return await fetch(OPENROUTER_URL, {
         method: 'POST',
         signal: AbortSignal.timeout(60_000),
-        headers: {
-          Authorization: `Bearer ${this.apiKey}`,
-          'Content-Type': 'application/json',
-          'X-Title': 'ReturnDesk',
-        },
-        body: JSON.stringify({
-          model: this.model,
-          temperature: 0.2,
-          messages: [
-            { role: 'system', content: system },
-            {
-              role: 'user',
-              content: user.map((part) =>
-                part.type === 'text'
-                  ? { type: 'text', text: part.text }
-                  : { type: 'image_url', image_url: { url: part.dataUrl } },
-              ),
-            },
-          ],
-          response_format: {
-            type: 'json_schema',
-            json_schema: { name, strict: true, schema: z.toJSONSchema(schema, { io: 'input' }) },
-          },
-        }),
+        headers: { Authorization: `Bearer ${this.apiKey}`, 'Content-Type': 'application/json', 'X-Title': 'ReturnDesk' },
+        body,
       });
     } catch (error) {
-      throw unavailable(error instanceof Error && error.name === 'TimeoutError' ? 'The AI model took too long to answer.' : 'Could not reach the AI service.');
+      throw unavailable(
+        error instanceof Error && error.name === 'TimeoutError'
+          ? 'The AI model took too long to answer.'
+          : 'Could not reach the AI service.',
+      );
+    }
+  }
+
+  async completeJson<T extends z.ZodType>({ name, system, user, schema }: JsonRequest<T>): Promise<z.output<T>> {
+    const body = JSON.stringify({
+      model: this.model,
+      temperature: 0.2,
+      messages: [
+        { role: 'system', content: system },
+        {
+          role: 'user',
+          content: user.map((part) =>
+            part.type === 'text' ? { type: 'text', text: part.text } : { type: 'image_url', image_url: { url: part.dataUrl } },
+          ),
+        },
+      ],
+      response_format: {
+        type: 'json_schema',
+        json_schema: { name, strict: true, schema: z.toJSONSchema(schema, { io: 'input' }) },
+      },
+    });
+
+    // One retry for "busy" answers (429, 5xx): shared or free models are often briefly rate-limited.
+    let response = await this.send(body);
+    if (response.status === 429 || response.status >= 500) {
+      await new Promise((resolve) => setTimeout(resolve, 2_000));
+      response = await this.send(body);
     }
 
     if (!response.ok) {
       const detail = await response.text().catch(() => '');
-      console.error(`OpenRouter ${response.status}: ${detail.slice(0, 500)}`);
-      throw unavailable(`The AI service refused the request (status ${response.status}).`);
+      console.warn(`OpenRouter ${response.status} for ${this.model}: ${detail.slice(0, 300)}`);
+      throw unavailable(
+        response.status === 429
+          ? `The AI model (${this.model}) is busy or rate-limited right now.`
+          : `The AI service refused the request (status ${response.status}).`,
+      );
     }
 
     const payload = (await response.json()) as { choices?: Array<{ message?: { content?: string } }> };
