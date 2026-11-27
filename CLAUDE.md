@@ -106,7 +106,9 @@ Assumptions we chose for gaps in the brief (repeat them in the README):
 | 2026-11-28 | Supabase as Postgres host only, accessed through Prisma | Brief bans BaaS auto-CRUD | supabase-js / PostgREST |
 | 2026-11-28 | One error catalogue mapping code to HTTP status | Consistent, auditable status codes | Status codes scattered in controllers |
 | 2026-11-28 | No Redis / LangChain / LLM | No requirement needs them | Adding them for show |
-| pending | Core-logic approach: A app-layer policy + DB guards / B DB triggers / C event log | Three design agents, then judged | |
+| 2026-11-28 | Rules live in a pure TS policy; each write locks the row (`SELECT … FOR UPDATE`) in a Prisma transaction; DB CHECKs, partial unique index and append-only triggers as backstop; status history table | Judged best of 3 designs (A 4.58 vs C 3.78 vs B 3.45): safe, explainable, low risk. See `docs/adr/0001-where-business-rules-live.md` | B: lifecycle in triggers. C: event log + version/retry |
+| 2026-11-28 | Prisma pinned to 7.10.1 (CLI + client + adapter) | The CLI's npm `latest` tag is an 8.0 RC; versions must match | Prisma 8 RC |
+| 2026-11-28 | Local dev DB: Postgres 17 in Docker on port 5433 | Matches Supabase's major version; 5432 is taken by a native Postgres | Native Postgres 18 |
 
 ## Progress
 
@@ -114,8 +116,9 @@ Assumptions we chose for gaps in the brief (repeat them in the README):
 - [x] Next.js scaffold moved to `frontend/`
 - [x] Backend skeleton: health route, JSON errors, env validation
 - [ ] GitHub remote under **PiyushG-git** (gh CLI is logged in as a different account; user must `gh auth login` as PiyushG-git)
-- [ ] Core-logic approach judged and chosen
-- [ ] Prisma schema + migration with constraints; local Postgres (Docker) + Supabase
+- [x] Core-logic approach judged and chosen (ADR 0001)
+- [x] Prisma schema + migration with constraints, verified with direct SQL attacks; local Postgres in Docker
+- [ ] Supabase project connected (needs the user's connection strings)
 - [ ] Seed script
 - [ ] API: list/search, create, get, correct, transition, remove, notes
 - [ ] Frontend: list, detail, create/edit, actions, notes, all states, 375px
@@ -125,7 +128,9 @@ Assumptions we chose for gaps in the brief (repeat them in the README):
 
 ```bash
 # backend
-cd backend && npm install && cp .env.example .env
+cd backend && cp .env.example .env && npm install   # postinstall generates the Prisma client
+npm run db:up       # local Postgres 17 in Docker (port 5433)
+npm run db:migrate  # apply migrations (prisma migrate dev)
 npm run dev         # http://localhost:4000/api/health
 npm run typecheck && npm run build
 # frontend
@@ -139,3 +144,8 @@ cd frontend && npm install && npm run dev   # http://localhost:3000
 - Order by a unique tiebreaker (`id`) after any sort column, or pages repeat or skip rows.
 - Escape `%` and `_` in search terms; whitelist sort columns.
 - create-next-app's `.gitignore` ignores `.env*`; `!.env.example` re-includes the template.
+- Prisma 7: no `directUrl` in config; CLI uses `datasource.url` (= DIRECT_URL), the app uses the pg adapter with DATABASE_URL.
+  `migrate dev/reset` no longer run the seed: run `prisma db seed` explicitly.
+- Prisma 7 may surface a unique violation as P2002 *or* a DriverAdapterError with SQLSTATE 23505: handle both.
+- Reference numbers can have gaps after failed inserts (sequences are not transactional). Expected.
+- `prisma init` drops AI skill folders (`.agents/`, `.claude/`, `.windsurf/`) into backend/; they are gitignored.
