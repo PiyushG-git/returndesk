@@ -11,7 +11,8 @@ export interface Photo {
   url: string;
   source: 'AGENT' | 'CUSTOMER';
   uploadedBy: string | null;
-  camera: {
+  /** Camera data and signals; shown to agents only. */
+  camera?: {
     hasCameraData: boolean;
     make: string | null;
     model: string | null;
@@ -30,10 +31,12 @@ interface Props {
   photos: Photo[];
   canAdd: boolean;
   onAdded: (photo: Photo) => void;
+  /** Customer view: hide camera data, signals and uploader. */
+  hideDetails?: boolean;
 }
 
 /** Evidence photos with what each file says about itself (camera data and warning signals). */
-export function PhotosPanel({ uploadPath, photos, canAdd, onAdded }: Props) {
+export function PhotosPanel({ uploadPath, photos, canAdd, onAdded, hideDetails = false }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<ApiError | string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -81,6 +84,8 @@ export function PhotosPanel({ uploadPath, photos, canAdd, onAdded }: Props) {
                   className="aspect-square w-full rounded-lg object-cover ring-1 ring-slate-200"
                 />
               </a>
+              {photo.camera && !hideDetails && (
+              <>
               <p className="text-xs text-slate-600">
                 {photo.camera.hasCameraData
                   ? `${[photo.camera.make, photo.camera.model].filter(Boolean).join(' ')}${photo.camera.takenAt ? ` · taken ${formatDateTime(photo.camera.takenAt)}` : ''}`
@@ -94,6 +99,8 @@ export function PhotosPanel({ uploadPath, photos, canAdd, onAdded }: Props) {
               <p className="text-xs text-slate-400">
                 {photo.source === 'CUSTOMER' ? 'Customer' : (photo.uploadedBy ?? 'Agent')}
               </p>
+              </>
+              )}
             </li>
           ))}
         </ul>

@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Alert, EmptyState, Skeleton } from '@/components/ui/feedback';
 import { NotesPanel } from '@/features/notes';
 import { PhotosPanel } from '@/features/photos';
+import { CustomerLinkCard } from '@/features/tracking';
 import {
   getRequest,
   RequestActions,
@@ -123,6 +124,10 @@ export function RequestDetailScreen({ reference }: { reference: string }) {
           <RequestHistory history={request.history} />
         </Section>
       </div>
+
+      <Section title="Customer">
+        <CustomerLinkCard trackingToken={request.trackingToken} feedback={request.feedback} />
+      </Section>
     </div>
   );
 }

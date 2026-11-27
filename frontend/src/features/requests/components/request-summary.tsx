@@ -35,6 +35,11 @@ export function RequestSummary({ request }: { request: ReturnRequestDetail }) {
           : 'Not decided yet'}
       </Item>
       <Item label="Raised">{formatDateTime(request.createdAt)}</Item>
+      {request.decisionReason && (
+        <div className="sm:col-span-2 lg:col-span-3">
+          <Item label="Reason given to the customer">{request.decisionReason}</Item>
+        </div>
+      )}
     </dl>
   );
 }

@@ -8,7 +8,7 @@ import { Alert } from '@/components/ui/feedback';
 import { type ApiError, toApiError } from '@/lib/api-client';
 import { removeRequest, transitionRequest } from '../api/requests-api';
 import type { RequestStatus, ReturnRequestDetail } from '../types';
-import { ApproveDialog } from './approve-dialog';
+import { DecisionDialog, type DecisionDraft } from './decision-dialog';
 
 const TRANSITION_LABELS: Record<RequestStatus, string> = {
   OPEN: 'Reopen',
@@ -18,25 +18,32 @@ const TRANSITION_LABELS: Record<RequestStatus, string> = {
   COMPLETED: 'Mark completed',
 };
 
-type Pending = { kind: 'reject' } | { kind: 'remove' } | null;
-
 interface Props {
   request: ReturnRequestDetail;
   onUpdated: (updated: ReturnRequestDetail) => void;
   onEdit: () => void;
+  /** Opens a decision dialog prefilled with a draft (e.g. from the AI review). */
+  pendingDecision?: { decision: 'APPROVED' | 'REJECTED'; draft: DecisionDraft; key: number } | null;
 }
 
 /**
  * Renders only the buttons the server says are legal right now (allowedActions).
  * The server still checks every rule; if it refuses, its reason is shown here.
  */
-export function RequestActions({ request, onUpdated, onEdit }: Props) {
+export function RequestActions({ request, onUpdated, onEdit, pendingDecision }: Props) {
   const router = useRouter();
   const { transitions, canEdit, canRemove } = request.allowedActions;
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [approving, setApproving] = useState(false);
-  const [pending, setPending] = useState<Pending>(null);
+  const [deciding, setDeciding] = useState<{ decision: 'APPROVED' | 'REJECTED'; draft?: DecisionDraft; key: number } | null>(null);
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const [lastPending, setLastPending] = useState(pendingDecision);
+
+  // A new suggestion arrived from outside: open the matching dialog, prefilled.
+  if (pendingDecision !== lastPending) {
+    setLastPending(pendingDecision);
+    if (pendingDecision) setDeciding(pendingDecision);
+  }
 
   async function run(key: string, action: () => Promise<void>) {
     setBusy(key);
@@ -47,12 +54,10 @@ export function RequestActions({ request, onUpdated, onEdit }: Props) {
       setError(toApiError(caught));
     } finally {
       setBusy(null);
-      setPending(null);
     }
   }
 
-  const move = (to: RequestStatus) =>
-    run(to, async () => onUpdated(await transitionRequest(request.reference, { to })));
+  const move = (to: RequestStatus) => run(to, async () => onUpdated(await transitionRequest(request.reference, { to })));
 
   const remove = () =>
     run('remove', async () => {
@@ -75,11 +80,9 @@ export function RequestActions({ request, onUpdated, onEdit }: Props) {
             variant={to === 'REJECTED' ? 'danger' : 'primary'}
             busy={busy === to}
             disabled={busy !== null}
-            onClick={() => {
-              if (to === 'APPROVED') setApproving(true);
-              else if (to === 'REJECTED') setPending({ kind: 'reject' });
-              else void move(to);
-            }}
+            onClick={() =>
+              to === 'APPROVED' || to === 'REJECTED' ? setDeciding({ decision: to, key: Date.now() }) : void move(to)
+            }
           >
             {TRANSITION_LABELS[to]}
           </Button>
@@ -90,40 +93,37 @@ export function RequestActions({ request, onUpdated, onEdit }: Props) {
           </Button>
         )}
         {canRemove && (
-          <Button variant="ghost" onClick={() => setPending({ kind: 'remove' })} disabled={busy !== null} className="text-rose-700">
+          <Button variant="ghost" onClick={() => setConfirmRemove(true)} disabled={busy !== null} className="text-rose-700">
             Remove from desk
           </Button>
         )}
       </div>
 
-      <ApproveDialog
-        request={request}
-        open={approving}
-        onClose={() => setApproving(false)}
-        onApproved={(updated) => {
-          setApproving(false);
-          onUpdated(updated);
-        }}
-      />
+      {deciding && (
+        <DecisionDialog
+          key={deciding.key}
+          decision={deciding.decision}
+          draft={deciding.draft}
+          request={request}
+          open
+          onClose={() => setDeciding(null)}
+          onDone={(updated) => {
+            setDeciding(null);
+            onUpdated(updated);
+          }}
+        />
+      )}
 
-      <Dialog
-        open={pending !== null}
-        onClose={() => setPending(null)}
-        title={pending?.kind === 'remove' ? `Remove ${request.reference}?` : `Reject ${request.reference}?`}
-      >
+      <Dialog open={confirmRemove} onClose={() => setConfirmRemove(false)} title={`Remove ${request.reference}?`}>
         <p className="text-sm text-slate-600">
-          {pending?.kind === 'remove'
-            ? 'It disappears from the desk but stays on record. This cannot be undone from the app.'
-            : 'Rejected is final: the request cannot move again. Notes can still be added.'}
+          It disappears from the desk but stays on record. This cannot be undone from the app.
         </p>
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button variant="secondary" onClick={() => setPending(null)}>Cancel</Button>
-          <Button
-            variant="danger"
-            busy={busy !== null}
-            onClick={() => (pending?.kind === 'remove' ? remove() : move('REJECTED'))}
-          >
-            {pending?.kind === 'remove' ? 'Remove' : 'Reject'}
+          <Button variant="secondary" onClick={() => setConfirmRemove(false)}>
+            Cancel
+          </Button>
+          <Button variant="danger" busy={busy === 'remove'} onClick={() => void remove()}>
+            Remove
           </Button>
         </div>
       </Dialog>

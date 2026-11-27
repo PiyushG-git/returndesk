@@ -17,6 +17,7 @@ export interface ReturnRequestSummary {
   quantity: number;
   resolution: Resolution | null;
   refundAmount: string | null;
+  decisionReason: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -70,6 +71,8 @@ export interface ReturnRequestDetail extends ReturnRequestSummary {
   notes: RequestNote[];
   photos: RequestPhoto[];
   history: HistoryEntry[];
+  trackingToken: string;
+  feedback: { rating: number; comment: string | null; createdAt: string } | null;
 }
 
 export interface ListMeta {
@@ -95,6 +98,7 @@ export interface TransitionInput {
   to: RequestStatus;
   resolution?: Resolution;
   refundAmount?: string;
+  decisionReason?: string;
 }
 
 export interface ListFilters {
