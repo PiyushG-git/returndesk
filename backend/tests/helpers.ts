@@ -36,6 +36,9 @@ export async function createRequest(overrides: Record<string, unknown> = {}): Pr
   return res.body.data.reference;
 }
 
+/** A customer-facing reason long enough to pass the rule. */
+export const REASON = 'Damage confirmed from the photos you sent.';
+
 export function move(reference: string, body: Record<string, unknown>) {
   return api().post(`/api/return-requests/${reference}/transitions`).send(body);
 }
@@ -50,10 +53,10 @@ export async function createInStatus(
   await move(reference, { to: 'IN_REVIEW' }).expect(200);
   if (status === 'IN_REVIEW') return reference;
   if (status === 'REJECTED') {
-    await move(reference, { to: 'REJECTED' }).expect(200);
+    await move(reference, { to: 'REJECTED', decisionReason: REASON }).expect(200);
     return reference;
   }
-  await move(reference, { to: 'APPROVED', resolution: 'REPLACEMENT' }).expect(200);
+  await move(reference, { to: 'APPROVED', resolution: 'REPLACEMENT', decisionReason: REASON }).expect(200);
   if (status === 'APPROVED') return reference;
   await move(reference, { to: 'COMPLETED' }).expect(200);
   return reference;

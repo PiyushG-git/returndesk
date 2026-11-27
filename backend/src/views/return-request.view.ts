@@ -21,6 +21,7 @@ export function summary(request: ReturnRequest) {
     quantity: request.quantity,
     resolution: request.resolution,
     refundAmount: request.refundAmount?.toFixed(2) ?? null,
+    decisionReason: request.decisionReason,
     createdAt: request.createdAt.toISOString(),
     updatedAt: request.updatedAt.toISOString(),
   };
@@ -56,6 +57,13 @@ export function detail(request: ReturnRequestDetail) {
     allowedActions: allowedActions(request.status),
     notes: request.notes.map(note),
     photos: request.photos.map((entry) => photo(entry, request.reference)),
+    // The agent shares /track/<trackingToken> with the customer.
+    trackingToken: request.trackingToken,
+    feedback: request.feedback && {
+      rating: request.feedback.rating,
+      comment: request.feedback.comment,
+      createdAt: request.feedback.createdAt.toISOString(),
+    },
     history: request.events.map((event) => ({
       id: event.id,
       type: event.type,

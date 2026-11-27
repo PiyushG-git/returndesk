@@ -78,8 +78,26 @@ export const TransitionSchema = z.strictObject({
   to: z.enum(REQUEST_STATUSES, { error: `One of: ${REQUEST_STATUSES.join(', ')}.` }),
   resolution: z.enum(RESOLUTIONS, { error: `One of: ${RESOLUTIONS.join(', ')}.` }).optional(),
   refundAmount: money.optional(),
+  decisionReason: z.string().max(1000, 'At most 1000 characters.').optional(),
 });
 export type TransitionInput = z.infer<typeof TransitionSchema>;
+
+export const FeedbackSchema = z.strictObject({
+  rating: z
+    .number({ error: 'Choose a rating from 1 to 5.' })
+    .int('Choose a rating from 1 to 5.')
+    .min(1, 'Choose a rating from 1 to 5.')
+    .max(5, 'Choose a rating from 1 to 5.'),
+  comment: z
+    .string()
+    .trim()
+    .max(1000, 'At most 1000 characters.')
+    .optional()
+    .transform((comment) => (comment ? comment : null)),
+});
+
+/** Tracking tokens are 32 hex characters; anything else is a 404. */
+export const TRACKING_TOKEN_PATTERN = /^[0-9a-f]{32}$/;
 
 export const AddNoteSchema = z.strictObject({
   body: requiredText(FIELD_LIMITS.noteBody),

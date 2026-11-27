@@ -87,6 +87,8 @@ export interface TransitionCommand {
   resolution?: Resolution | undefined;
   /** Decimal string with up to 2 places, already shape-checked by the controller. */
   refundAmount?: string | undefined;
+  /** Customer-facing explanation; required when approving or rejecting. */
+  decisionReason?: string | undefined;
 }
 
 /** What a legal transition writes besides the new status. */
@@ -95,6 +97,33 @@ export interface TransitionOutcome {
   /** Only set when approving; undefined means "leave as is". */
   resolution?: Resolution;
   refundAmount?: string | null;
+  /** Only set when approving or rejecting. */
+  decisionReason?: string;
+}
+
+const DECISIONS: readonly RequestStatus[] = ['APPROVED', 'REJECTED'];
+export const MIN_DECISION_REASON = 10;
+
+// The customer sees why: every approval or rejection carries a reason written for them.
+function decisionReasonFor(command: TransitionCommand): string | undefined {
+  const reason = command.decisionReason?.trim();
+  if (!DECISIONS.includes(command.to)) {
+    if (reason !== undefined) {
+      throw invalidFields({ decisionReason: 'A decision reason is only given when approving or rejecting.' });
+    }
+    return undefined;
+  }
+  if (!reason || reason.length < MIN_DECISION_REASON) {
+    throw invalidFields({
+      decisionReason: `Explain the decision to the customer in at least ${MIN_DECISION_REASON} characters.`,
+    });
+  }
+  return reason;
+}
+
+/** The customer can rate the outcome once a decision exists. */
+export function canGiveFeedback(status: RequestStatus): boolean {
+  return status === 'APPROVED' || status === 'REJECTED' || status === 'COMPLETED';
 }
 
 /** Rules 1 and 2. Throws a precise AppError for anything illegal. */
@@ -121,7 +150,8 @@ export function decideTransition(
         resolution: 'A resolution and refund amount are only set when approving.',
       });
     }
-    return { status: command.to };
+    const decisionReason = decisionReasonFor(command);
+    return decisionReason ? { status: command.to, decisionReason } : { status: command.to };
   }
 
   // Rule 2: approval needs a resolution, and only a refund carries an amount.
@@ -130,18 +160,20 @@ export function decideTransition(
       resolution: `Choose a resolution to approve: ${Object.values(RESOLUTION_LABELS).join(', ')}.`,
     });
   }
-  if (command.resolution === 'REFUND') {
-    if (command.refundAmount === undefined || Number(command.refundAmount) <= 0) {
-      throw invalidFields({ refundAmount: 'A refund needs an amount greater than 0.' });
-    }
-    return { status: 'APPROVED', resolution: 'REFUND', refundAmount: command.refundAmount };
+  if (command.resolution === 'REFUND' && (command.refundAmount === undefined || Number(command.refundAmount) <= 0)) {
+    throw invalidFields({ refundAmount: 'A refund needs an amount greater than 0.' });
   }
-  if (command.refundAmount !== undefined) {
+  if (command.resolution !== 'REFUND' && command.refundAmount !== undefined) {
     throw invalidFields({
       refundAmount: `Only a refund can have an amount, not ${RESOLUTION_LABELS[command.resolution]}.`,
     });
   }
-  return { status: 'APPROVED', resolution: command.resolution, refundAmount: null };
+  return {
+    status: 'APPROVED',
+    resolution: command.resolution,
+    refundAmount: command.resolution === 'REFUND' ? command.refundAmount! : null,
+    decisionReason: decisionReasonFor(command)!,
+  };
 }
 
 /** Rule 4. */
@@ -167,5 +199,5 @@ export function assertRemovable(reference: string, status: RequestStatus): void 
 }
 
 function invalidFields(fields: Record<string, string>): AppError {
-  return new AppError('VALIDATION_FAILED', 'The approval details are not valid.', { fields });
+  return new AppError('VALIDATION_FAILED', 'The decision details are not valid.', { fields });
 }

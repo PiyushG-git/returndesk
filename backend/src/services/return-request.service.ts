@@ -109,6 +109,7 @@ export async function transition(
         ...(outcome.resolution === undefined
           ? {}
           : { resolution: outcome.resolution, refundAmount: outcome.refundAmount }),
+        ...(outcome.decisionReason === undefined ? {} : { decisionReason: outcome.decisionReason }),
       },
       now,
     );

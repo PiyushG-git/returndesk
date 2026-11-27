@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { prisma } from '../src/config/prisma.js';
-import { api, createInStatus, createRequest, move, newRequestBody, resetDatabase } from './helpers.js';
+import { api, createInStatus, createRequest, move, newRequestBody, REASON, resetDatabase } from './helpers.js';
 
 beforeEach(resetDatabase);
 afterAll(() => prisma.$disconnect());
@@ -100,7 +100,7 @@ describe('rule 2: approval needs a resolution', () => {
 
   it('approves a refund and keeps the resolution through completion', async () => {
     const reference = await createInStatus('IN_REVIEW');
-    const approved = await move(reference, { to: 'APPROVED', resolution: 'REFUND', refundAmount: 1499.5 }).expect(200);
+    const approved = await move(reference, { to: 'APPROVED', resolution: 'REFUND', refundAmount: 1499.5, decisionReason: REASON }).expect(200);
     expect(approved.body.data).toMatchObject({ status: 'APPROVED', resolution: 'REFUND', refundAmount: '1499.50' });
 
     const completed = await move(reference, { to: 'COMPLETED' }).expect(200);
@@ -192,8 +192,8 @@ describe('rule 4: locked once decided', () => {
   it('serialises two simultaneous approvals: one wins, one is refused', async () => {
     const reference = await createInStatus('IN_REVIEW');
     const [a, b] = await Promise.all([
-      move(reference, { to: 'APPROVED', resolution: 'REFUND', refundAmount: '10' }),
-      move(reference, { to: 'APPROVED', resolution: 'REPLACEMENT' }),
+      move(reference, { to: 'APPROVED', resolution: 'REFUND', refundAmount: '10', decisionReason: REASON }),
+      move(reference, { to: 'APPROVED', resolution: 'REPLACEMENT', decisionReason: REASON }),
     ]);
     expect([a.status, b.status].sort()).toEqual([200, 409]);
     const events = await prisma.requestEvent.count({ where: { type: 'STATUS_CHANGED', toStatus: 'APPROVED' } });

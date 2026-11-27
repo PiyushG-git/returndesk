@@ -10,6 +10,7 @@ export const ERROR_STATUS = {
   // 404: nothing at this address (or the record was removed)
   ROUTE_NOT_FOUND: 404,
   REQUEST_NOT_FOUND: 404,
+  TRACKING_NOT_FOUND: 404,
   // 405 / 413 / 415: transport-level problems
   METHOD_NOT_ALLOWED: 405,
   PAYLOAD_TOO_LARGE: 413,
@@ -21,6 +22,8 @@ export const ERROR_STATUS = {
   NOT_REMOVABLE: 409,
   CONCURRENT_MODIFICATION: 409,
   PHOTO_LIMIT_REACHED: 409,
+  FEEDBACK_NOT_ALLOWED: 409,
+  FEEDBACK_ALREADY_GIVEN: 409,
   // 422: well-formed JSON whose fields break validation rules
   VALIDATION_FAILED: 422,
   // 500: a bug, never an anticipated refusal

@@ -3,6 +3,7 @@ import * as healthController from '../controllers/health.controller.js';
 import * as metaController from '../controllers/meta.controller.js';
 import * as photos from '../controllers/photo.controller.js';
 import * as requests from '../controllers/return-request.controller.js';
+import * as tracking from '../controllers/tracking.controller.js';
 import { methodNotAllowed, requireJsonBody } from '../middlewares/http-guards.js';
 import { singlePhoto } from '../middlewares/photo-upload.js';
 
@@ -45,3 +46,15 @@ apiRouter
   .get(requests.listNotes)
   .post(requireJsonBody, requests.addNote)
   .all(methodNotAllowed(['GET', 'POST']));
+
+// Customer tracking link: read-only status and decision, plus photos and feedback.
+apiRouter.route('/track/:token').get(tracking.show).all(methodNotAllowed(['GET']));
+apiRouter.route('/track/:token/photos').post(singlePhoto, tracking.uploadPhoto).all(methodNotAllowed(['POST']));
+apiRouter
+  .route('/track/:token/photos/:photoId/content')
+  .get(tracking.photoContent)
+  .all(methodNotAllowed(['GET']));
+apiRouter
+  .route('/track/:token/feedback')
+  .post(requireJsonBody, tracking.giveFeedback)
+  .all(methodNotAllowed(['POST']));

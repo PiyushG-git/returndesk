@@ -16,6 +16,7 @@ if (existsSync('.env')) process.loadEnvFile('.env');
 // Imported after .env is loaded, because config/env.ts validates on import.
 const { prisma } = await import('../src/config/prisma.js');
 const service = await import('../src/services/return-request.service.js');
+const tracking = await import('../src/services/tracking.service.js');
 const { REQUEST_STATUSES, RETURN_REASONS } = await import('../src/domain/return-request.js');
 
 type Status = (typeof REQUEST_STATUSES)[number];
@@ -49,6 +50,26 @@ const PRODUCTS = [
 ] as const;
 
 const AGENTS = ['Asha', 'Rahul K', 'Meera'] as const;
+
+// Customer-facing explanations, as an agent would write them.
+const APPROVAL_REASONS = {
+  REFUND: 'We checked your photos and order details and approved a full refund to your original payment method.',
+  REPLACEMENT: 'The issue is confirmed, so we will send you a replacement as soon as the pickup is done.',
+  STORE_CREDIT: 'Your return is approved. As discussed, the amount is added to your account as store credit.',
+} as const;
+
+const REJECTION_REASONS = [
+  'The return window of 7 days had already closed when the request was raised.',
+  'The photos show signs of use, so the item cannot be accepted under our return policy.',
+  'The item received at our warehouse does not match the order, so we cannot process this return.',
+];
+
+const FEEDBACK: Array<[number, string | null]> = [
+  [5, 'Quick and polite. Thank you!'],
+  [4, 'Took a couple of days but the explanation was clear.'],
+  [2, 'I did not agree with the decision, but at least I know why.'],
+  [3, null],
+];
 
 const NOTES: Record<Reason, string[]> = {
   DAMAGED: [
@@ -144,18 +165,22 @@ async function seedRequest(plan: Plan): Promise<string> {
 
   time += DAY;
   if (plan.status === 'REJECTED') {
-    await service.transition(reference, { to: 'REJECTED' }, ctx(agent, time));
+    const decisionReason = REJECTION_REASONS[plan.index % REJECTION_REASONS.length]!;
+    await service.transition(reference, { to: 'REJECTED', decisionReason }, ctx(agent, time));
+    await maybeFeedback(plan.index, created.trackingToken);
     return reference;
   }
 
   const resolution = (['REFUND', 'REPLACEMENT', 'STORE_CREDIT'] as const)[plan.index % 3]!;
+  const decisionReason = APPROVAL_REASONS[resolution];
   await service.transition(
     reference,
     resolution === 'REFUND'
-      ? { to: 'APPROVED', resolution, refundAmount: (price * quantity).toFixed(2) }
-      : { to: 'APPROVED', resolution },
+      ? { to: 'APPROVED', resolution, refundAmount: (price * quantity).toFixed(2), decisionReason }
+      : { to: 'APPROVED', resolution, decisionReason },
     ctx(agent, time),
   );
+  await maybeFeedback(plan.index, created.trackingToken);
   if (plan.withNotes) {
     time += 4 * HOUR;
     await service.addNote(reference, notes[2]!, ctx(agent, time));
@@ -167,10 +192,17 @@ async function seedRequest(plan: Plan): Promise<string> {
   return reference;
 }
 
+/** Every other decided request gets a customer rating, given through its tracking link. */
+async function maybeFeedback(index: number, token: string) {
+  if (index % 2 !== 1) return;
+  const [rating, comment] = FEEDBACK[index % FEEDBACK.length]!;
+  await tracking.giveFeedback(token, { rating, comment });
+}
+
 async function main() {
   console.log('Emptying tables…');
   await prisma.$executeRawUnsafe(
-    'TRUNCATE request_notes, request_events, return_requests RESTART IDENTITY CASCADE',
+    'TRUNCATE request_feedback, request_photos, request_notes, request_events, return_requests RESTART IDENTITY CASCADE',
   );
 
   // 36 requests: the first 25 cover every status x reason combination.
@@ -207,7 +239,8 @@ async function main() {
     prisma.requestNote.count(),
     prisma.requestEvent.count(),
   ]);
-  console.log(`Seeded ${total} requests (${total - removed} on the desk, ${removed} removed), ${notes} notes, ${events} history events.`);
+  const feedback = await prisma.requestFeedback.count();
+  console.log(`Seeded ${total} requests (${total - removed} on the desk, ${removed} removed), ${notes} notes, ${events} history events, ${feedback} customer ratings.`);
   console.log('On the desk by status:', Object.fromEntries(visible.map((row) => [row.status, row._count])));
 }
 
