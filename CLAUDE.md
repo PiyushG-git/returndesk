@@ -96,7 +96,8 @@ Assumptions we chose for gaps in the brief (repeat them in the README):
 - Never commit `.env`; keep every variable in the app's `.env.example`.
 - The README only claims what works. Update it when a feature lands.
 - The user must be able to explain every line in the technical round: prefer plain, readable code.
-- Redis, LangChain and LLMs are **not used**: no requirement needs them, and each adds infra and failure modes.
+- Redis, LangChain and LLMs are **not used in the core**: no requirement needs them. An AI helper is an optional
+  last step (see Decisions); it may only call the services, never decide what is legal.
 
 ## Decisions log
 
@@ -105,10 +106,12 @@ Assumptions we chose for gaps in the brief (repeat them in the README):
 | 2026-11-28 | Separate `backend/` (Express) and `frontend/` (Next.js) apps | User's choice; clean split, MVC backend | Next.js route handlers in one app |
 | 2026-11-28 | Supabase as Postgres host only, accessed through Prisma | Brief bans BaaS auto-CRUD | supabase-js / PostgREST |
 | 2026-11-28 | One error catalogue mapping code to HTTP status | Consistent, auditable status codes | Status codes scattered in controllers |
-| 2026-11-28 | No Redis / LangChain / LLM | No requirement needs them | Adding them for show |
+| 2026-11-28 | No Redis / LangChain / LLM in the core | No requirement needs them; the AI helper below is optional | Adding them for show |
 | 2026-11-28 | Rules live in a pure TS policy; each write locks the row (`SELECT … FOR UPDATE`) in a Prisma transaction; DB CHECKs, partial unique index and append-only triggers as backstop; status history table | Judged best of 3 designs (A 4.58 vs C 3.78 vs B 3.45): safe, explainable, low risk. See `docs/adr/0001-where-business-rules-live.md` | B: lifecycle in triggers. C: event log + version/retry |
 | 2026-11-28 | Prisma pinned to 7.10.1 (CLI + client + adapter) | The CLI's npm `latest` tag is an 8.0 RC; versions must match | Prisma 8 RC |
 | 2026-11-28 | Local dev DB: Postgres 17 in Docker on port 5433 | Matches Supabase's major version; 5432 is taken by a native Postgres | Native Postgres 18 |
+| 2026-11-28 | Cross-checked with the user's PDF "ReturnDesk AI Agent: Two Architectures": its shared foundation is our Approach A | 5 approaches judged: A 4.65, C 3.70, B 3.40, PDF-2 3.33, PDF-1 2.35 | |
+| proposed | Optional AI helper, only after core + UI + deploy + README: PDF Approach 2 (one LLM call to read the message, then code: load, rule precheck, human confirm, service call, templated reply) | Predictable, 1 model call per turn, testable without a model, replies can't invent results | PDF Approach 1 (ReAct tool loop): 1-8 calls, unpredictable, hard to test |
 
 ## Progress
 
@@ -119,10 +122,14 @@ Assumptions we chose for gaps in the brief (repeat them in the README):
 - [x] Core-logic approach judged and chosen (ADR 0001)
 - [x] Prisma schema + migration with constraints, verified with direct SQL attacks; local Postgres in Docker
 - [ ] Supabase project connected (needs the user's connection strings)
+- [ ] Borrowed from the 5-way comparison: `request_events` with actor (human/ai + name) instead of status-only history;
+      seed through the service; race test (5 parallel identical creates, exactly one wins)
 - [ ] Seed script
 - [ ] API: list/search, create, get, correct, transition, remove, notes
 - [ ] Frontend: list, detail, create/edit, actions, notes, all states, 375px
 - [ ] Deploy (frontend + backend + Supabase), README, hours spent
+- [ ] Optional, last: AI helper (PDF Approach 2, lightest form). Check first that structured output does not rely on
+      forced tool_choice, which current Claude models reject with a 400
 
 ## Commands
 
