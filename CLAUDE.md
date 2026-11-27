@@ -128,12 +128,13 @@ Assumptions we chose for gaps in the brief (repeat them in the README):
 - [x] API: list/search, create, get, correct, transition, remove, notes, meta; 57 integration tests passing
 - [x] Frontend: list, detail, create/edit, actions, notes, history, all states (build + lint clean)
 - [ ] Click-through in a real browser incl. 375px (not done by Claude: no browser tool)
-- [ ] Deploy (frontend + backend + Supabase), README, hours spent
+- [x] Deploy: frontend on Vercel, API on Render, Supabase Postgres + Storage; README complete (8 hours)
 - [x] Extras (user-requested): evidence photos + EXIF signals (local/Supabase storage), decision reason + customer
-      tracking link + feedback, advisory AI review and AI helper via OpenRouter (fake model in tests). 90 tests.
-- [ ] Production config: Supabase Storage bucket return-photos + service key, OpenRouter key/model, on Render and in .env
-- [ ] Live AI check with a real OpenRouter model; re-seed Supabase (asks first: it wipes demo data)
-- [ ] "Time spent" in README still says TODO (ask the user)
+      tracking link + feedback, advisory AI review and AI helper via Groq qwen/qwen3.8-27b (fake model in tests). 92 tests.
+- [x] Production config: Supabase Storage bucket return-photos + service key, Groq key/model, on Render
+- [x] Live AI check with Groq
+- [ ] Optional: re-seed Supabase (ask first: it wipes demo data)
+- [x] "Time spent" in README: 8 hours
 
 ## Commands
 

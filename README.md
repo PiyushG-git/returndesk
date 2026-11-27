@@ -40,6 +40,7 @@ leave notes along the way, and close them out. Every business rule is enforced b
 - Search waits until typing pauses (350 ms) and cancels stale requests.
 - Filters live in the URL, so refresh, back button and shared links keep the view.
 - Status badges use colour **and** text; table on wide screens, cards on phones (usable at 375 px).
+- Click anywhere on a row (or its "Open →") to open the request; Ctrl/Cmd-click opens a new tab.
 - Loading skeletons, an empty state that says so (with "Clear filters"), and error states with "Try again".
 
 **Working a request**
@@ -55,8 +56,10 @@ leave notes along the way, and close them out. Every business rule is enforced b
 
 These were added after everything above worked, each with its own tests and commit:
 
-- **Condition photos.** The customer adds up to 6 photos of the item (JPEG/PNG/WebP, 5 MB) from their
-  tracking link before the decision; the reviewer sees them on the request page to verify the claim. The real file type is read from the bytes, not the name. Each photo's camera data
+- **Condition photos.** Up to 6 photos of the item (JPEG/PNG/WebP, 5 MB each) come from the customer:
+  attached on the "Raise a request" form when the agent logs the customer's return, or added by the
+  customer from their tracking link before the decision. The reviewer only views them on the request
+  page to verify the claim. The real file type is read from the bytes, not the name. Each photo's camera data
   (EXIF: make, model, capture time, editing software) is shown with plain-language signals, e.g.
   "no camera data" or "names editing software". Files live in a private Supabase Storage bucket and
   are served through short-lived signed URLs.
@@ -81,7 +84,7 @@ These were added after everything above worked, each with its own tests and comm
 > assessment) for the agent to weigh, never a verdict.
 
 **Quality**
-- 90 integration tests run the real API against a real Postgres: every rule, every illegal
+- 92 integration tests run the real API against a real Postgres: every rule, every illegal
   transition, two race conditions, soft-delete visibility, search/filter/sort/paging, error shapes,
   photos, tracking and feedback, and the AI features driven by a scripted fake model (no API key).
 - Seed: 40 requests (38 on the desk, 2 removed) across every status × reason, 44 notes, corrections,
@@ -135,7 +138,7 @@ npm run dev                  # http://localhost:3000
 | `npm run db:setup` | `prisma migrate deploy` + seed (works on an empty database) |
 | `npm run db:seed` | Re-seed (empties the three tables first) |
 | `npm run db:migrate` | Create/apply a new migration in development |
-| `npm test` | 90 integration tests |
+| `npm test` | 92 integration tests |
 | `npm run typecheck` / `build` | Type-check everything / compile to `dist/` |
 
 ### Environment variables
@@ -378,8 +381,8 @@ Honest list of what is missing or limited:
 - **No optimistic concurrency for stale screens.** Row locks prevent lost updates, but an agent can
   still act on data that changed a second earlier. Next step: a `version` column with
   `If-Match` / `412`.
-- **No browser end-to-end tests.** The API has 57 integration tests; the UI was tested by hand
-  (including 375 px), not with Playwright.
+- **No browser end-to-end tests.** The API has 92 integration tests; the UI was tested by hand
+  in the browser, not with Playwright.
 - **Render free plan cold starts** (about 50 s after 15 minutes idle).
 - **Offset paging** would become slow on a very large table; keyset paging is the next step.
 - **AI quality depends on the model.** Automated tests use a scripted fake model. The live setup
@@ -400,7 +403,9 @@ Honest list of what is missing or limited:
   URLs in `backend/.env`.
 - **API:** Render, from [`render.yaml`](render.yaml): root `backend/`, build
   `npm ci --include=dev && npx prisma migrate deploy && npm run build`, start `npm start`,
-  health check `/api/health`. Secrets (`DATABASE_URL`, `DIRECT_URL`, `CORS_ORIGINS`) are set in Render.
+  health check `/api/health`. Secrets are set in Render, never committed: `DATABASE_URL`,
+  `DIRECT_URL`, `CORS_ORIGINS`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (photo storage) and
+  `AI_API_KEY` (Groq).
 - **Web app:** Vercel, root directory `frontend/`, with `NEXT_PUBLIC_API_URL` set to the Render URL.
   The Vercel domain is listed in the API's `CORS_ORIGINS`.
 
@@ -408,4 +413,4 @@ Honest list of what is missing or limited:
 
 ## Time spent
 
-About **TODO** hours in total.
+About **8 hours** in total.
