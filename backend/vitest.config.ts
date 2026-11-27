@@ -18,6 +18,9 @@ export default defineConfig({
       DATABASE_URL: testDatabaseUrl,
       DIRECT_URL: testDatabaseUrl,
       TEST_DATABASE_URL: testDatabaseUrl,
+      STORAGE_DRIVER: 'local',
+      LOCAL_STORAGE_DIR: '.uploads-test',
+      OPENROUTER_API_KEY: '',
     },
   },
 });

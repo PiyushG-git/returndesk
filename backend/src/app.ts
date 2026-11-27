@@ -13,7 +13,8 @@ import { apiRouter } from './routes/index.js';
 export function createApp() {
   const app = express();
 
-  app.use(helmet());
+  // Photos are shown by the frontend on another origin, so allow cross-origin <img> loads.
+  app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
   app.use(cors({ origin: env.CORS_ORIGINS, exposedHeaders: ['Location'] }));
   app.use(express.json({ limit: '100kb' }));
 

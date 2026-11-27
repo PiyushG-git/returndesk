@@ -1,8 +1,10 @@
 import { Router } from 'express';
 import * as healthController from '../controllers/health.controller.js';
 import * as metaController from '../controllers/meta.controller.js';
+import * as photos from '../controllers/photo.controller.js';
 import * as requests from '../controllers/return-request.controller.js';
 import { methodNotAllowed, requireJsonBody } from '../middlewares/http-guards.js';
+import { singlePhoto } from '../middlewares/photo-upload.js';
 
 /** Every API route, mounted under /api by app.ts. Routes only wire URLs to controllers. */
 export const apiRouter = Router();
@@ -27,6 +29,16 @@ apiRouter
   .route('/return-requests/:reference/transitions')
   .post(requireJsonBody, requests.transition)
   .all(methodNotAllowed(['POST']));
+
+apiRouter
+  .route('/return-requests/:reference/photos')
+  .post(singlePhoto, photos.upload)
+  .all(methodNotAllowed(['POST']));
+
+apiRouter
+  .route('/return-requests/:reference/photos/:photoId/content')
+  .get(photos.content)
+  .all(methodNotAllowed(['GET']));
 
 apiRouter
   .route('/return-requests/:reference/notes')

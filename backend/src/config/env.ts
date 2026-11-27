@@ -22,9 +22,31 @@ const EnvSchema = z.object({
         .map((origin) => origin.trim())
         .filter(Boolean),
     ),
+
+  // Photo storage: 'local' (a folder; development and tests) or 'supabase' (production).
+  STORAGE_DRIVER: z.enum(['local', 'supabase']).default('local'),
+  LOCAL_STORAGE_DIR: z.string().default('.uploads'),
+  SUPABASE_URL: z.url().optional(),
+  SUPABASE_SERVICE_ROLE_KEY: z.string().min(1).optional(),
+  SUPABASE_BUCKET: z.string().default('return-photos'),
+
+  // AI review and assistant through OpenRouter. Optional: without them the AI features
+  // answer 503 AI_NOT_CONFIGURED and the rest of the app works normally.
+  OPENROUTER_API_KEY: z.string().min(1).optional(),
+  OPENROUTER_MODEL: z.string().min(1).optional(),
+}).superRefine((value, ctx) => {
+  if (value.STORAGE_DRIVER === 'supabase' && (!value.SUPABASE_URL || !value.SUPABASE_SERVICE_ROLE_KEY)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['SUPABASE_SERVICE_ROLE_KEY'],
+      message: 'STORAGE_DRIVER=supabase needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.',
+    });
+  }
 });
 
-const parsed = EnvSchema.safeParse(process.env);
+// An empty value (e.g. `OPENROUTER_API_KEY=`) means "not set".
+const provided = Object.fromEntries(Object.entries(process.env).filter(([, value]) => value !== ''));
+const parsed = EnvSchema.safeParse(provided);
 
 if (!parsed.success) {
   console.error(`Invalid environment configuration:\n${z.prettifyError(parsed.error)}`);

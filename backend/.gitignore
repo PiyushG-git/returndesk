@@ -8,3 +8,7 @@
 /.claude/
 /.windsurf/
 /skills-lock.json
+
+# Local photo storage folders (production uses Supabase Storage).
+/.uploads/
+/.uploads-test/

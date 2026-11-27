@@ -38,6 +38,13 @@ enum ActorKind {
   @@map("actor_kind")
 }
 
+enum PhotoSource {
+  AGENT
+  CUSTOMER
+
+  @@map("photo_source")
+}
+
 enum ReturnReason {
   DAMAGED
   WRONG_ITEM
@@ -79,8 +86,9 @@ model ReturnRequest {
   // Soft delete (rule 5): removed requests vanish from the API but stay in the table.
   deletedAt     DateTime?     @map("deleted_at") @db.Timestamptz(3)
 
-  notes  RequestNote[]
-  events RequestEvent[]
+  notes         RequestNote[]
+  events        RequestEvent[]
+  photos        RequestPhoto[]
 
   // Rule 3: at most one live request per order + item. Enforced by Postgres, so it
   // also holds for concurrent requests, for edits, and across many API instances.
@@ -129,4 +137,27 @@ model RequestEvent {
 
   @@index([requestId, createdAt, id])
   @@map("request_events")
+}
+
+// Evidence photos (e.g. of the damage). The file lives in object storage
+// (Supabase Storage in production, local disk in development and tests);
+// this row records what was uploaded, by whom, and the photo's camera data.
+// Append-only, like notes.
+model RequestPhoto {
+  id           Int         @id @default(autoincrement())
+  requestId    Int         @map("request_id")
+  storageKey   String      @unique @map("storage_key") @db.VarChar(300)
+  contentType  String      @map("content_type") @db.VarChar(40)
+  sizeBytes    Int         @map("size_bytes")
+  originalName String?     @map("original_name") @db.VarChar(200)
+  source       PhotoSource @default(AGENT)
+  uploadedBy   String?     @map("uploaded_by") @db.VarChar(80)
+  // Camera data read from the file (EXIF): make, model, taken-at, editing software.
+  metadata     Json
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  request ReturnRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
+
+  @@index([requestId, createdAt, id])
+  @@map("request_photos")
 }

@@ -24,6 +24,7 @@ describe('raising a request', () => {
       canEdit: true,
       canRemove: true,
       canAddNote: true,
+      canAddPhotos: true,
     });
   });
 

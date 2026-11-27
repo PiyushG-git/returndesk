@@ -20,6 +20,7 @@ export const ERROR_STATUS = {
   DUPLICATE_LIVE_REQUEST: 409,
   NOT_REMOVABLE: 409,
   CONCURRENT_MODIFICATION: 409,
+  PHOTO_LIMIT_REACHED: 409,
   // 422: well-formed JSON whose fields break validation rules
   VALIDATION_FAILED: 422,
   // 500: a bug, never an anticipated refusal

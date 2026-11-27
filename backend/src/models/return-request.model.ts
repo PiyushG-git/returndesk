@@ -27,6 +27,7 @@ const VISIBLE = { deletedAt: null } as const;
 const DETAIL_INCLUDE = {
   notes: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
   events: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
+  photos: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
 } satisfies Prisma.ReturnRequestInclude;
 
 export type ReturnRequestDetail = Prisma.ReturnRequestGetPayload<{ include: typeof DETAIL_INCLUDE }>;

@@ -40,11 +40,19 @@ export function canRemove(status: RequestStatus): boolean {
   return status === 'OPEN' || status === 'REJECTED';
 }
 
+// Photos are evidence for the decision, so they can be added until the request is decided.
+export function canAddPhotos(status: RequestStatus): boolean {
+  return canEdit(status);
+}
+
+export const MAX_PHOTOS_PER_REQUEST = 6;
+
 export interface AllowedActions {
   transitions: RequestStatus[];
   canEdit: boolean;
   canRemove: boolean;
   canAddNote: boolean;
+  canAddPhotos: boolean;
 }
 
 export function allowedActions(status: RequestStatus): AllowedActions {
@@ -53,7 +61,25 @@ export function allowedActions(status: RequestStatus): AllowedActions {
     canEdit: canEdit(status),
     canRemove: canRemove(status),
     canAddNote: true, // notes are allowed at every point in a request's life
+    canAddPhotos: canAddPhotos(status),
   };
+}
+
+export function assertCanAddPhotos(reference: string, status: RequestStatus, photoCount: number): void {
+  if (!canAddPhotos(status)) {
+    throw new AppError(
+      'REQUEST_LOCKED',
+      `${reference} is ${STATUS_LABELS[status]}; photos can only be added before the request is decided.`,
+      { status },
+    );
+  }
+  if (photoCount >= MAX_PHOTOS_PER_REQUEST) {
+    throw new AppError(
+      'PHOTO_LIMIT_REACHED',
+      `${reference} already has ${MAX_PHOTOS_PER_REQUEST} photos, the most a request can hold.`,
+      { limit: MAX_PHOTOS_PER_REQUEST },
+    );
+  }
 }
 
 export interface TransitionCommand {

@@ -1,4 +1,4 @@
-import type { RequestNote, ReturnRequest } from '../generated/prisma/client.js';
+import type { RequestNote, RequestPhoto, ReturnRequest } from '../generated/prisma/client.js';
 import { allowedActions } from '../domain/return-request.policy.js';
 import type { ReturnRequestDetail } from '../models/return-request.model.js';
 
@@ -35,12 +35,27 @@ export function note(entry: RequestNote) {
   };
 }
 
+export function photo(entry: RequestPhoto, reference: string) {
+  return {
+    id: entry.id,
+    url: `/api/return-requests/${reference}/photos/${entry.id}/content`,
+    contentType: entry.contentType,
+    sizeBytes: entry.sizeBytes,
+    originalName: entry.originalName,
+    source: entry.source,
+    uploadedBy: entry.uploadedBy,
+    camera: entry.metadata,
+    createdAt: entry.createdAt.toISOString(),
+  };
+}
+
 export function detail(request: ReturnRequestDetail) {
   return {
     ...summary(request),
     // What the UI may offer right now, computed by the same rules the API enforces.
     allowedActions: allowedActions(request.status),
     notes: request.notes.map(note),
+    photos: request.photos.map((entry) => photo(entry, request.reference)),
     history: request.events.map((event) => ({
       id: event.id,
       type: event.type,

@@ -149,11 +149,11 @@ interface ItemKey {
   itemSku: string;
 }
 
-function notFound(reference: string): AppError {
+export function notFound(reference: string): AppError {
   return new AppError('REQUEST_NOT_FOUND', `Return request ${reference} was not found.`, { reference });
 }
 
-async function lockOrNotFound(
+export async function lockOrNotFound(
   tx: Prisma.TransactionClient,
   reference: string,
 ): Promise<{ id: number; status: RequestStatus }> {
