@@ -72,7 +72,29 @@ export interface ReturnRequestDetail extends ReturnRequestSummary {
   photos: RequestPhoto[];
   history: HistoryEntry[];
   trackingToken: string;
+  latestAiReview: AiReview | null;
   feedback: { rating: number; comment: string | null; createdAt: string } | null;
+}
+
+export interface AiReview {
+  id: number;
+  model: string;
+  requestedBy: string | null;
+  createdAt: string;
+  recommendation: 'APPROVE' | 'REJECT' | 'NEED_MORE_INFO';
+  confidence: 'low' | 'medium' | 'high';
+  summary: string;
+  suggestedResolution: Resolution | null;
+  suggestedRefundAmount: string | null;
+  customerMessage: string;
+  photoAssessments: Array<{
+    photoId: number;
+    showsClaimedProblem: 'yes' | 'no' | 'unclear';
+    description: string;
+    manipulationRisk: 'low' | 'medium' | 'high';
+    manipulationSignals: string[];
+  }>;
+  missingInformation: string[];
 }
 
 export interface ListMeta {

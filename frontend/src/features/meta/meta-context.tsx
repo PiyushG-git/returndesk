@@ -14,6 +14,8 @@ export interface Meta {
   statuses: Array<Option & { next: string[] }>;
   reasons: Option[];
   resolutions: Option[];
+  /** False when the server has no AI configured: AI buttons are hidden. */
+  aiEnabled: boolean;
 }
 
 interface MetaValue extends Meta {
@@ -29,7 +31,7 @@ const MetaContext = createContext<MetaValue | null>(null);
  */
 export function MetaProvider({ children }: { children: ReactNode }) {
   const { data } = useApiResource('meta', (signal) => apiFetch<{ data: Meta }>('/api/meta', { signal }));
-  const meta = data?.data ?? { statuses: [], reasons: [], resolutions: [] };
+  const meta = data?.data ?? { statuses: [], reasons: [], resolutions: [], aiEnabled: false };
 
   const labels = new Map(
     [...meta.statuses, ...meta.reasons, ...meta.resolutions].map((option) => [option.value, option.label]),

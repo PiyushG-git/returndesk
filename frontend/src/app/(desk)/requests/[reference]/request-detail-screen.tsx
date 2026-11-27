@@ -1,13 +1,16 @@
 'use client';
 
 import Link from 'next/link';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useEffectEvent, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Alert, EmptyState, Skeleton } from '@/components/ui/feedback';
+import { AiReviewCard } from '@/features/ai-review';
+import { REQUEST_CHANGED_EVENT } from '@/features/assistant';
 import { NotesPanel } from '@/features/notes';
 import { PhotosPanel } from '@/features/photos';
 import { CustomerLinkCard } from '@/features/tracking';
 import {
+  type DecisionDraft,
   getRequest,
   RequestActions,
   RequestForm,
@@ -33,6 +36,20 @@ export function RequestDetailScreen({ reference }: { reference: string }) {
     getRequest(reference, signal),
   );
   const [editing, setEditing] = useState(false);
+  const [pendingDecision, setPendingDecision] = useState<{
+    decision: 'APPROVED' | 'REJECTED';
+    draft: DecisionDraft;
+    key: number;
+  } | null>(null);
+
+  // The assistant changed this request from its panel: show the new state.
+  const onRequestChanged = useEffectEvent((event: Event) => {
+    if ((event as CustomEvent<string>).detail === reference) reload();
+  });
+  useEffect(() => {
+    window.addEventListener(REQUEST_CHANGED_EVENT, onRequestChanged);
+    return () => window.removeEventListener(REQUEST_CHANGED_EVENT, onRequestChanged);
+  }, []);
 
   const back = (
     <Link href="/requests" className="text-sm text-indigo-700 hover:underline">
@@ -84,7 +101,12 @@ export function RequestDetailScreen({ reference }: { reference: string }) {
       </div>
 
       <Section title="Actions">
-        <RequestActions request={request} onUpdated={replace} onEdit={() => setEditing(true)} />
+        <RequestActions
+          request={request}
+          onUpdated={replace}
+          onEdit={() => setEditing(true)}
+          pendingDecision={pendingDecision}
+        />
       </Section>
 
       <Section title={showForm ? 'Correct details' : 'Details'}>
@@ -101,6 +123,20 @@ export function RequestDetailScreen({ reference }: { reference: string }) {
         ) : (
           <RequestSummary request={request} />
         )}
+      </Section>
+
+      <Section title="AI suggestion">
+        <AiReviewCard
+          reference={request.reference}
+          review={request.latestAiReview}
+          canRequest={request.allowedActions.canEdit}
+          canDecide={{
+            approve: request.allowedActions.transitions.includes('APPROVED'),
+            reject: request.allowedActions.transitions.includes('REJECTED'),
+          }}
+          onReviewed={reload}
+          onUse={(decision, draft) => setPendingDecision({ decision, draft, key: Date.now() })}
+        />
       </Section>
 
       <Section title={`Photos (${request.photos.length})`}>
