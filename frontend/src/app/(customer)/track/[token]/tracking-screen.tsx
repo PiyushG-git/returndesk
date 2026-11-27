@@ -2,7 +2,7 @@
 
 import { Button } from '@/components/ui/button';
 import { Alert, EmptyState, Skeleton } from '@/components/ui/feedback';
-import { PhotosPanel } from '@/features/photos';
+import { PhotoGallery, PhotoUploader } from '@/features/photos';
 import { FeedbackForm, getTracking, Stars, TrackingCard, TrackingView } from '@/features/tracking';
 import { useApiResource } from '@/lib/use-api-resource';
 
@@ -36,14 +36,14 @@ export function TrackingScreen({ token }: { token: string }) {
   return (
     <TrackingView tracking={tracking}>
       {(tracking.canAddPhotos || tracking.photos.length > 0) && (
-        <TrackingCard title="Your photos">
-          <PhotosPanel
-            uploadPath={`/api/track/${token}/photos`}
-            photos={tracking.photos.map((photo) => ({ ...photo, source: 'CUSTOMER', uploadedBy: null }))}
-            canAdd={tracking.canAddPhotos}
-            onAdded={reload}
-            hideDetails
-          />
+        <TrackingCard title="Show us the condition of the item">
+          {tracking.canAddPhotos && (
+            <p className="text-sm text-slate-600">
+              Photos help our team check your return faster, especially for damaged or wrong items.
+            </p>
+          )}
+          <PhotoGallery photos={tracking.photos} emptyText="You have not added any photos yet." />
+          {tracking.canAddPhotos && <PhotoUploader uploadPath={`/api/track/${token}/photos`} onAdded={reload} />}
         </TrackingCard>
       )}
 

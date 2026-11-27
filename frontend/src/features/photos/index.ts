@@ -1,1 +1,1 @@
-export { PhotosPanel, type Photo } from './photos-panel';
+export { PhotoGallery, PhotoUploader, type Photo } from './photos-panel';

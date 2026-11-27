@@ -33,11 +33,7 @@ apiRouter
   .post(requireJsonBody, requests.transition)
   .all(methodNotAllowed(['POST']));
 
-apiRouter
-  .route('/return-requests/:reference/photos')
-  .post(singlePhoto, photos.upload)
-  .all(methodNotAllowed(['POST']));
-
+// Photos are uploaded by the customer (see /track below); agents view them to verify the claim.
 apiRouter
   .route('/return-requests/:reference/photos/:photoId/content')
   .get(photos.content)

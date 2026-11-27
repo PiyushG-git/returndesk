@@ -7,7 +7,7 @@ import { Alert, EmptyState, Skeleton } from '@/components/ui/feedback';
 import { AiReviewCard } from '@/features/ai-review';
 import { REQUEST_CHANGED_EVENT } from '@/features/assistant';
 import { NotesPanel } from '@/features/notes';
-import { PhotosPanel } from '@/features/photos';
+import { PhotoGallery } from '@/features/photos';
 import { CustomerLinkCard } from '@/features/tracking';
 import {
   type DecisionDraft,
@@ -139,12 +139,14 @@ export function RequestDetailScreen({ reference }: { reference: string }) {
         />
       </Section>
 
-      <Section title={`Photos (${request.photos.length})`}>
-        <PhotosPanel
-          uploadPath={`/api/return-requests/${request.reference}/photos`}
+      <Section title={`Customer photos (${request.photos.length})`}>
+        <PhotoGallery
           photos={request.photos}
-          canAdd={request.allowedActions.canAddPhotos}
-          onAdded={reload}
+          emptyText={
+            request.allowedActions.canAddPhotos
+              ? "No photos yet. The customer can add photos of the item's condition from their tracking link (see Customer below)."
+              : 'No photos were added before the decision.'
+          }
         />
       </Section>
 

@@ -55,8 +55,8 @@ leave notes along the way, and close them out. Every business rule is enforced b
 
 These were added after everything above worked, each with its own tests and commit:
 
-- **Evidence photos.** Agents and customers can attach up to 6 photos (JPEG/PNG/WebP, 5 MB) before
-  the decision. The real file type is read from the bytes, not the name. Each photo's camera data
+- **Condition photos.** The customer adds up to 6 photos of the item (JPEG/PNG/WebP, 5 MB) from their
+  tracking link before the decision; the reviewer sees them on the request page to verify the claim. The real file type is read from the bytes, not the name. Each photo's camera data
   (EXIF: make, model, capture time, editing software) is shown with plain-language signals, e.g.
   "no camera data" or "names editing software". Files live in a private Supabase Storage bucket and
   are served through short-lived signed URLs.
@@ -287,13 +287,12 @@ Every error has the same shape:
 | `POST /return-requests/:reference/transitions` | 200 | 404, 409 `INVALID_TRANSITION`, 422 |
 | `GET /return-requests/:reference/notes` | 200 | 404 |
 | `POST /return-requests/:reference/notes` | 201 | 404, 422 |
-| `POST /return-requests/:reference/photos` | 201 (multipart field `photo`) | 404, 409 `REQUEST_LOCKED` / `PHOTO_LIMIT_REACHED`, 413, 415, 422 |
 | `GET /return-requests/:reference/photos/:id/content` | 200 image or 302 to a signed URL | 404 |
 | `POST /return-requests/:reference/ai-review` | 201 advisory review | 404, 409, 502 `AI_UNAVAILABLE`, 503 `AI_NOT_CONFIGURED` |
 | `POST /assistant/plan` | 200 `{ reply, proposal?, results? }` (writes nothing) | 422, 502, 503 |
 | `POST /assistant/execute` | 200 (runs a confirmed proposal) | 404, 409, 422 |
 | `GET /track/:token` | 200 customer view (status, progress, decision + reason) | 404 `TRACKING_NOT_FOUND` |
-| `POST /track/:token/photos` | 201 | 404, 409, 413, 415, 422 |
+| `POST /track/:token/photos` | 201 (multipart field `photo`; the customer's condition photos) | 404, 409 `REQUEST_LOCKED` / `PHOTO_LIMIT_REACHED`, 413, 415, 422 |
 | `POST /track/:token/feedback` | 201 (rating 1–5, comment) | 404, 409 `FEEDBACK_NOT_ALLOWED` / `FEEDBACK_ALREADY_GIVEN`, 422 |
 | `GET /meta` | 200 statuses (with legal next moves), reasons, resolutions, `aiEnabled` | – |
 | `GET /health` | 200 | – |

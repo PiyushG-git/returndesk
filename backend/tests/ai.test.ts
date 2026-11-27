@@ -81,12 +81,14 @@ describe('AI review (advisory)', () => {
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
       'base64',
     );
-    const { body } = await api().post(`/api/return-requests/${reference}/photos`).attach('photo', png, 'a.png').expect(201);
+    const token = (await api().get(`/api/return-requests/${reference}`)).body.data.trackingToken;
+    await api().post(`/api/track/${token}/photos`).attach('photo', png, 'a.png').expect(201);
+    const photoId = (await api().get(`/api/return-requests/${reference}`)).body.data.photos[0].id;
     setAiClientForTests({
       model: 'fake/text-only',
       async completeJson({ schema }) {
         const value = schema.parse(
-          review({ photoAssessments: [{ photoId: body.data.id, showsClaimedProblem: 'yes', description: 'x', manipulationRisk: 'low', manipulationSignals: [] }] }),
+          review({ photoAssessments: [{ photoId, showsClaimedProblem: 'yes', description: 'x', manipulationRisk: 'low', manipulationSignals: [] }] }),
         );
         return { value, sawImages: false };
       },
