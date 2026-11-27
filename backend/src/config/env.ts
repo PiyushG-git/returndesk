@@ -8,6 +8,10 @@ import { z } from 'zod';
 const EnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(4000),
+  // Runtime connection (Supabase: the transaction pooler on port 6543).
+  DATABASE_URL: z
+    .string({ error: 'DATABASE_URL is required.' })
+    .regex(/^postgres(ql)?:\/\//, 'DATABASE_URL must be a postgres:// connection string.'),
   // Comma-separated browser origins allowed to call the API (the frontend URL).
   CORS_ORIGINS: z
     .string()

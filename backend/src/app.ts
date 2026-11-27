@@ -14,7 +14,7 @@ export function createApp() {
   const app = express();
 
   app.use(helmet());
-  app.use(cors({ origin: env.CORS_ORIGINS }));
+  app.use(cors({ origin: env.CORS_ORIGINS, exposedHeaders: ['Location'] }));
   app.use(express.json({ limit: '100kb' }));
 
   app.use('/api', apiRouter);

@@ -1,7 +1,35 @@
 import { Router } from 'express';
 import * as healthController from '../controllers/health.controller.js';
+import * as metaController from '../controllers/meta.controller.js';
+import * as requests from '../controllers/return-request.controller.js';
+import { methodNotAllowed, requireJsonBody } from '../middlewares/http-guards.js';
 
 /** Every API route, mounted under /api by app.ts. Routes only wire URLs to controllers. */
 export const apiRouter = Router();
 
-apiRouter.get('/health', healthController.show);
+apiRouter.route('/health').get(healthController.show).all(methodNotAllowed(['GET']));
+apiRouter.route('/meta').get(metaController.show).all(methodNotAllowed(['GET']));
+
+apiRouter
+  .route('/return-requests')
+  .get(requests.list)
+  .post(requireJsonBody, requests.create)
+  .all(methodNotAllowed(['GET', 'POST']));
+
+apiRouter
+  .route('/return-requests/:reference')
+  .get(requests.show)
+  .patch(requireJsonBody, requests.update)
+  .delete(requests.remove)
+  .all(methodNotAllowed(['GET', 'PATCH', 'DELETE']));
+
+apiRouter
+  .route('/return-requests/:reference/transitions')
+  .post(requireJsonBody, requests.transition)
+  .all(methodNotAllowed(['POST']));
+
+apiRouter
+  .route('/return-requests/:reference/notes')
+  .get(requests.listNotes)
+  .post(requireJsonBody, requests.addNote)
+  .all(methodNotAllowed(['GET', 'POST']));
