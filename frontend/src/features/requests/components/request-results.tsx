@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import type { MouseEvent } from 'react';
 import { useMeta } from '@/features/meta/meta-context';
 import { formatDate } from '@/lib/format';
 import type { ReturnRequestSummary } from '../types';
@@ -9,6 +11,20 @@ import { StatusBadge } from './status-badge';
 /** A table on wider screens and stacked cards on phones (usable down to 375px). */
 export function RequestResults({ requests }: { requests: ReturnRequestSummary[] }) {
   const { label } = useMeta();
+  const router = useRouter();
+
+  /**
+   * The whole table row opens the request. The reference stays a real link for
+   * keyboard and screen-reader users; Ctrl/Cmd-click opens a new tab, and
+   * selecting text in a row does not navigate.
+   */
+  function openRow(event: MouseEvent<HTMLTableRowElement>, reference: string) {
+    if ((event.target as HTMLElement).closest('a')) return; // the link handles itself
+    if (window.getSelection()?.toString()) return;
+    const href = `/requests/${reference}`;
+    if (event.ctrlKey || event.metaKey) window.open(href, '_blank');
+    else router.push(href);
+  }
 
   return (
     <>
@@ -49,11 +65,17 @@ export function RequestResults({ requests }: { requests: ReturnRequestSummary[] 
               <th scope="col" className="px-4 py-3">Order / item</th>
               <th scope="col" className="px-4 py-3">Reason</th>
               <th scope="col" className="px-4 py-3">Raised</th>
+              <th scope="col" className="px-4 py-3"><span className="sr-only">Open</span></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {requests.map((request) => (
-              <tr key={request.reference} className="hover:bg-slate-50">
+              <tr
+                key={request.reference}
+                onClick={(event) => openRow(event, request.reference)}
+                title={`Open ${request.reference}`}
+                className="group cursor-pointer hover:bg-indigo-50/60"
+              >
                 <td className="whitespace-nowrap px-4 py-3">
                   <Link
                     href={`/requests/${request.reference}`}
@@ -77,6 +99,11 @@ export function RequestResults({ requests }: { requests: ReturnRequestSummary[] 
                 </td>
                 <td className="px-4 py-3 text-slate-700">{label(request.reason)}</td>
                 <td className="whitespace-nowrap px-4 py-3 text-slate-600">{formatDate(request.createdAt)}</td>
+                <td className="whitespace-nowrap px-4 py-3 text-right">
+                  <span aria-hidden="true" className="font-medium text-indigo-700 group-hover:underline">
+                    Open →
+                  </span>
+                </td>
               </tr>
             ))}
           </tbody>
