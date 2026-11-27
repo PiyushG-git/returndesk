@@ -129,8 +129,11 @@ Assumptions we chose for gaps in the brief (repeat them in the README):
 - [x] Frontend: list, detail, create/edit, actions, notes, history, all states (build + lint clean)
 - [ ] Click-through in a real browser incl. 375px (not done by Claude: no browser tool)
 - [ ] Deploy (frontend + backend + Supabase), README, hours spent
-- [ ] Optional, last: AI helper (PDF Approach 2, lightest form). Check first that structured output does not rely on
-      forced tool_choice, which current Claude models reject with a 400
+- [x] Extras (user-requested): evidence photos + EXIF signals (local/Supabase storage), decision reason + customer
+      tracking link + feedback, advisory AI review and AI helper via OpenRouter (fake model in tests). 90 tests.
+- [ ] Production config: Supabase Storage bucket return-photos + service key, OpenRouter key/model, on Render and in .env
+- [ ] Live AI check with a real OpenRouter model; re-seed Supabase (asks first: it wipes demo data)
+- [ ] "Time spent" in README still says TODO (ask the user)
 
 ## Commands
 
