@@ -1,0 +1,3 @@
+# Store text files with LF line endings in the repo and in working trees on every OS,
+# so reviewers on macOS/Linux and development on Windows see identical files.
+* text=auto eol=lf
