@@ -5,6 +5,7 @@ import {
   STATUS_LABELS,
 } from '../domain/return-request.js';
 import { allowedTransitions } from '../domain/return-request.policy.js';
+import { aiEnabled } from '../ai/ai-client.js';
 import { SORT_FIELDS } from '../validators/return-request.schemas.js';
 
 const options = (labels: Record<string, string>) =>
@@ -21,5 +22,7 @@ export function meta() {
     reasons: options(REASON_LABELS),
     resolutions: options(RESOLUTION_LABELS),
     sortFields: [...SORT_FIELDS],
+    // Lets the UI hide AI buttons when the server has no AI configured.
+    aiEnabled: aiEnabled(),
   };
 }

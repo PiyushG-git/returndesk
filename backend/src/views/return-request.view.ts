@@ -1,4 +1,4 @@
-import type { RequestNote, RequestPhoto, ReturnRequest } from '../generated/prisma/client.js';
+import type { RequestAiReview, RequestNote, RequestPhoto, ReturnRequest } from '../generated/prisma/client.js';
 import { allowedActions } from '../domain/return-request.policy.js';
 import type { ReturnRequestDetail } from '../models/return-request.model.js';
 
@@ -50,6 +50,17 @@ export function photo(entry: RequestPhoto, reference: string) {
   };
 }
 
+/** An AI review is advisory: the agent decides. */
+export function aiReview(review: RequestAiReview) {
+  return {
+    id: review.id,
+    model: review.model,
+    requestedBy: review.requestedBy,
+    createdAt: review.createdAt.toISOString(),
+    ...(review.result as Record<string, unknown>),
+  };
+}
+
 export function detail(request: ReturnRequestDetail) {
   return {
     ...summary(request),
@@ -57,6 +68,7 @@ export function detail(request: ReturnRequestDetail) {
     allowedActions: allowedActions(request.status),
     notes: request.notes.map(note),
     photos: request.photos.map((entry) => photo(entry, request.reference)),
+    latestAiReview: request.aiReviews[0] ? aiReview(request.aiReviews[0]) : null,
     // The agent shares /track/<trackingToken> with the customer.
     trackingToken: request.trackingToken,
     feedback: request.feedback && {

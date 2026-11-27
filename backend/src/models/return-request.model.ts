@@ -29,6 +29,7 @@ const DETAIL_INCLUDE = {
   events: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
   photos: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
   feedback: true,
+  aiReviews: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 1 },
 } satisfies Prisma.ReturnRequestInclude;
 
 export type ReturnRequestDetail = Prisma.ReturnRequestGetPayload<{ include: typeof DETAIL_INCLUDE }>;

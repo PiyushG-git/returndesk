@@ -28,6 +28,9 @@ export const ERROR_STATUS = {
   VALIDATION_FAILED: 422,
   // 500: a bug, never an anticipated refusal
   INTERNAL_ERROR: 500,
+  // 502 / 503: the optional AI service failed or is not configured
+  AI_UNAVAILABLE: 502,
+  AI_NOT_CONFIGURED: 503,
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_STATUS;

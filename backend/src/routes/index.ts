@@ -4,6 +4,8 @@ import * as metaController from '../controllers/meta.controller.js';
 import * as photos from '../controllers/photo.controller.js';
 import * as requests from '../controllers/return-request.controller.js';
 import * as tracking from '../controllers/tracking.controller.js';
+import * as ai from '../controllers/ai.controller.js';
+import * as assistant from '../controllers/assistant.controller.js';
 import { methodNotAllowed, requireJsonBody } from '../middlewares/http-guards.js';
 import { singlePhoto } from '../middlewares/photo-upload.js';
 
@@ -42,6 +44,11 @@ apiRouter
   .all(methodNotAllowed(['GET']));
 
 apiRouter
+  .route('/return-requests/:reference/ai-review')
+  .post(ai.review)
+  .all(methodNotAllowed(['POST']));
+
+apiRouter
   .route('/return-requests/:reference/notes')
   .get(requests.listNotes)
   .post(requireJsonBody, requests.addNote)
@@ -58,3 +65,7 @@ apiRouter
   .route('/track/:token/feedback')
   .post(requireJsonBody, tracking.giveFeedback)
   .all(methodNotAllowed(['POST']));
+
+// AI helper: plan (read-only) and execute (after the agent confirms).
+apiRouter.route('/assistant/plan').post(requireJsonBody, assistant.plan).all(methodNotAllowed(['POST']));
+apiRouter.route('/assistant/execute').post(requireJsonBody, assistant.execute).all(methodNotAllowed(['POST']));

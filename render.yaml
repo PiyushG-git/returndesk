@@ -29,3 +29,7 @@ services:
         sync: false
       - key: SUPABASE_BUCKET
         value: return-photos
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: OPENROUTER_MODEL
+        sync: false

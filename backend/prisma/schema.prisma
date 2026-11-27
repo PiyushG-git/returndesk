@@ -90,10 +90,11 @@ model ReturnRequest {
   // Soft delete (rule 5): removed requests vanish from the API but stay in the table.
   deletedAt      DateTime?     @map("deleted_at") @db.Timestamptz(3)
 
-  notes    RequestNote[]
-  events   RequestEvent[]
-  photos   RequestPhoto[]
-  feedback RequestFeedback?
+  notes            RequestNote[]
+  events           RequestEvent[]
+  photos           RequestPhoto[]
+  feedback         RequestFeedback?
+  aiReviews     RequestAiReview[]
 
   // Rule 3: at most one live request per order + item. Enforced by Postgres, so it
   // also holds for concurrent requests, for edits, and across many API instances.
@@ -178,4 +179,21 @@ model RequestFeedback {
   request ReturnRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
 
   @@map("request_feedback")
+}
+
+// Advisory AI reviews of a request (recommendation, customer-message draft, photo checks).
+// Kept for audit; never applied automatically. Append-only.
+model RequestAiReview {
+  id             Int      @id @default(autoincrement())
+  requestId      Int      @map("request_id")
+  model          String   @db.VarChar(120)
+  recommendation String   @db.VarChar(20)
+  result         Json
+  requestedBy    String?  @map("requested_by") @db.VarChar(80)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  request ReturnRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
+
+  @@index([requestId, createdAt, id])
+  @@map("request_ai_reviews")
 }
