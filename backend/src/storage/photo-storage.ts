@@ -45,7 +45,11 @@ class SupabasePhotoStorage implements PhotoStorage {
   ) {}
 
   private headers(extra: Record<string, string> = {}) {
-    return { Authorization: `Bearer ${this.serviceKey}`, apikey: this.serviceKey, ...extra };
+    // Legacy service_role keys are JWTs and go in both headers; new sb_secret_ keys go in apikey only.
+    const auth: Record<string, string> = this.serviceKey.startsWith('sb_')
+      ? { apikey: this.serviceKey }
+      : { apikey: this.serviceKey, Authorization: `Bearer ${this.serviceKey}` };
+    return { ...auth, ...extra };
   }
 
   private objectUrl(kind: 'object' | 'object/authenticated' | 'object/sign', key: string) {
