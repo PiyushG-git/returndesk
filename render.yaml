@@ -1,0 +1,23 @@
+# Render blueprint for the ReturnDesk API (backend/). The frontend is deployed on Vercel.
+# Secrets are marked sync: false, so Render asks for them when the blueprint is applied.
+services:
+  - type: web
+    name: returndesk-api
+    runtime: node
+    plan: free
+    rootDir: backend
+    # Dev dependencies (prisma CLI, typescript) are needed to build; migrations are idempotent.
+    buildCommand: npm ci --include=dev && npx prisma migrate deploy && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
