@@ -106,6 +106,12 @@ export function AiReviewCard({ reference, review, canRequest, canDecide, onRevie
             </div>
           )}
 
+          {review.photosAnalysed === false && (
+            <p className="text-xs text-amber-700">
+              The AI model could not look at the photos, so this suggestion is based on the text and camera data only.
+            </p>
+          )}
+
           {review.missingInformation.length > 0 && (
             <div>
               <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Ask the customer for</p>

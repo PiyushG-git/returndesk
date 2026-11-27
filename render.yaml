@@ -29,7 +29,9 @@ services:
         sync: false
       - key: SUPABASE_BUCKET
         value: return-photos
-      - key: OPENROUTER_API_KEY
+      - key: AI_BASE_URL
+        value: https://api.groq.com/openai/v1
+      - key: AI_API_KEY
         sync: false
-      - key: OPENROUTER_MODEL
-        sync: false
+      - key: AI_MODEL
+        value: qwen/qwen3.8-27b

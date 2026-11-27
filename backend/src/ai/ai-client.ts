@@ -3,10 +3,11 @@ import { env } from '../config/env.js';
 import { AppError } from '../errors/app-error.js';
 
 /**
- * The one place that talks to a language model. Callers describe the answer
- * they need as a zod schema; the reply is validated against it, so code never
- * acts on free text. Everything the model returns is advisory: the services
- * and the database still decide what is allowed.
+ * The one place that talks to a language model, through any OpenAI-compatible
+ * chat-completions API (Groq, OpenRouter, ...), chosen with AI_BASE_URL.
+ * Callers describe the answer they need as a zod schema; the reply is
+ * validated against it, so code never acts on free text. Everything the model
+ * returns is advisory: the services and the database still decide.
  */
 
 export type MessagePart = { type: 'text'; text: string } | { type: 'image'; dataUrl: string };
@@ -19,22 +20,102 @@ export interface JsonRequest<T extends z.ZodType> {
   schema: T;
 }
 
-export interface AiClient {
-  readonly model: string;
-  completeJson<T extends z.ZodType>(request: JsonRequest<T>): Promise<z.output<T>>;
+export interface JsonAnswer<T> {
+  value: T;
+  /** False when the images had to be left out (e.g. a text-only model, or a photo it rejects). */
+  sawImages: boolean;
 }
 
-const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
+export interface AiClient {
+  readonly model: string;
+  completeJson<T extends z.ZodType>(request: JsonRequest<T>): Promise<JsonAnswer<z.output<T>>>;
+}
 
-class OpenRouterClient implements AiClient {
+class OpenAiCompatibleClient implements AiClient {
   constructor(
+    private readonly baseUrl: string,
     private readonly apiKey: string,
     readonly model: string,
   ) {}
 
+  async completeJson<T extends z.ZodType>(request: JsonRequest<T>): Promise<JsonAnswer<z.output<T>>> {
+    const hasImages = request.user.some((part) => part.type === 'image');
+    let response = await this.sendWithRetry(this.body(request, true));
+    let sawImages = hasImages;
+
+    // A model that cannot take a given image answers 400; review the text and camera data instead.
+    if (response.status === 400 && hasImages) {
+      const detail = await response.clone().text();
+      if (/image/i.test(detail)) {
+        console.warn(`AI model ${this.model} refused the images, retrying without them: ${detail.slice(0, 200)}`);
+        response = await this.sendWithRetry(this.body(request, false));
+        sawImages = false;
+      }
+    }
+
+    if (!response.ok) {
+      const detail = await response.text().catch(() => '');
+      console.warn(`AI ${response.status} for ${this.model}: ${detail.slice(0, 300)}`);
+      throw unavailable(
+        response.status === 429
+          ? `The AI model (${this.model}) is busy or rate-limited right now.`
+          : `The AI service refused the request (status ${response.status}).`,
+      );
+    }
+
+    const payload = (await response.json()) as { choices?: Array<{ message?: { content?: string } }> };
+    const content = payload.choices?.[0]?.message?.content ?? '';
+    // Reasoning models may prepend <think>…</think>; some wrap JSON in a code fence.
+    const json = content
+      .replace(/<think>[\s\S]*?<\/think>/g, '')
+      .replace(/^\s*```(?:json)?\s*/i, '')
+      .replace(/\s*```\s*$/, '');
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(json);
+    } catch {
+      throw unavailable('The AI model did not return valid JSON.');
+    }
+    const result = request.schema.safeParse(parsed);
+    if (!result.success) {
+      console.warn('AI answer did not match the schema:', z.prettifyError(result.error));
+      throw unavailable('The AI model returned an answer in an unexpected shape.');
+    }
+    return { value: result.data, sawImages };
+  }
+
+  private body({ name, system, user, schema }: JsonRequest<z.ZodType>, includeImages: boolean): string {
+    const content = user.map((part) => {
+      if (part.type === 'text') return { type: 'text', text: part.text };
+      return includeImages
+        ? { type: 'image_url', image_url: { url: part.dataUrl } }
+        : { type: 'text', text: '[Photo not shown to the model: it could not accept this image.]' };
+    });
+    return JSON.stringify({
+      model: this.model,
+      temperature: 0.2,
+      messages: [
+        { role: 'system', content: system },
+        { role: 'user', content },
+      ],
+      response_format: {
+        type: 'json_schema',
+        json_schema: { name, strict: true, schema: z.toJSONSchema(schema, { io: 'input' }) },
+      },
+    });
+  }
+
+  /** One retry for "busy" answers (429, 5xx): shared models are often briefly rate-limited. */
+  private async sendWithRetry(body: string): Promise<Response> {
+    const first = await this.send(body);
+    if (first.status !== 429 && first.status < 500) return first;
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+    return this.send(body);
+  }
+
   private async send(body: string): Promise<Response> {
     try {
-      return await fetch(OPENROUTER_URL, {
+      return await fetch(`${this.baseUrl}/chat/completions`, {
         method: 'POST',
         signal: AbortSignal.timeout(60_000),
         headers: { Authorization: `Bearer ${this.apiKey}`, 'Content-Type': 'application/json', 'X-Title': 'ReturnDesk' },
@@ -48,60 +129,6 @@ class OpenRouterClient implements AiClient {
       );
     }
   }
-
-  async completeJson<T extends z.ZodType>({ name, system, user, schema }: JsonRequest<T>): Promise<z.output<T>> {
-    const body = JSON.stringify({
-      model: this.model,
-      temperature: 0.2,
-      messages: [
-        { role: 'system', content: system },
-        {
-          role: 'user',
-          content: user.map((part) =>
-            part.type === 'text' ? { type: 'text', text: part.text } : { type: 'image_url', image_url: { url: part.dataUrl } },
-          ),
-        },
-      ],
-      response_format: {
-        type: 'json_schema',
-        json_schema: { name, strict: true, schema: z.toJSONSchema(schema, { io: 'input' }) },
-      },
-    });
-
-    // One retry for "busy" answers (429, 5xx): shared or free models are often briefly rate-limited.
-    let response = await this.send(body);
-    if (response.status === 429 || response.status >= 500) {
-      await new Promise((resolve) => setTimeout(resolve, 2_000));
-      response = await this.send(body);
-    }
-
-    if (!response.ok) {
-      const detail = await response.text().catch(() => '');
-      console.warn(`OpenRouter ${response.status} for ${this.model}: ${detail.slice(0, 300)}`);
-      throw unavailable(
-        response.status === 429
-          ? `The AI model (${this.model}) is busy or rate-limited right now.`
-          : `The AI service refused the request (status ${response.status}).`,
-      );
-    }
-
-    const payload = (await response.json()) as { choices?: Array<{ message?: { content?: string } }> };
-    const content = payload.choices?.[0]?.message?.content ?? '';
-    // Some models wrap JSON in a code fence even when asked not to.
-    const json = content.replace(/^\s*```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '');
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(json);
-    } catch {
-      throw unavailable('The AI model did not return valid JSON.');
-    }
-    const result = schema.safeParse(parsed);
-    if (!result.success) {
-      console.error('AI answer did not match the schema:', z.prettifyError(result.error));
-      throw unavailable('The AI model returned an answer in an unexpected shape.');
-    }
-    return result.data;
-  }
 }
 
 function unavailable(message: string): AppError {
@@ -109,7 +136,9 @@ function unavailable(message: string): AppError {
 }
 
 let client: AiClient | null =
-  env.OPENROUTER_API_KEY && env.OPENROUTER_MODEL ? new OpenRouterClient(env.OPENROUTER_API_KEY, env.OPENROUTER_MODEL) : null;
+  env.AI_API_KEY && env.AI_MODEL
+    ? new OpenAiCompatibleClient(env.AI_BASE_URL.replace(/\/$/, ''), env.AI_API_KEY, env.AI_MODEL)
+    : null;
 
 export function aiEnabled(): boolean {
   return client !== null;
@@ -118,10 +147,7 @@ export function aiEnabled(): boolean {
 /** The configured client, or a clear 503 when no API key/model is set. */
 export function getAiClient(): AiClient {
   if (!client) {
-    throw new AppError(
-      'AI_NOT_CONFIGURED',
-      'AI features are not configured on this server (set OPENROUTER_API_KEY and OPENROUTER_MODEL).',
-    );
+    throw new AppError('AI_NOT_CONFIGURED', 'AI features are not configured on this server (set AI_API_KEY and AI_MODEL).');
   }
   return client;
 }

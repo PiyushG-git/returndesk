@@ -30,10 +30,12 @@ const EnvSchema = z.object({
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(1).optional(),
   SUPABASE_BUCKET: z.string().default('return-photos'),
 
-  // AI review and assistant through OpenRouter. Optional: without them the AI features
-  // answer 503 AI_NOT_CONFIGURED and the rest of the app works normally.
-  OPENROUTER_API_KEY: z.string().min(1).optional(),
-  OPENROUTER_MODEL: z.string().min(1).optional(),
+  // AI review and assistant through any OpenAI-compatible API (Groq, OpenRouter, ...).
+  // Optional: without a key and model the AI features answer 503 AI_NOT_CONFIGURED
+  // and the rest of the app works normally.
+  AI_BASE_URL: z.url().default('https://api.groq.com/openai/v1'),
+  AI_API_KEY: z.string().min(1).optional(),
+  AI_MODEL: z.string().min(1).optional(),
 }).superRefine((value, ctx) => {
   if (value.STORAGE_DRIVER === 'supabase' && (!value.SUPABASE_URL || !value.SUPABASE_SERVICE_ROLE_KEY)) {
     ctx.addIssue({
@@ -44,7 +46,7 @@ const EnvSchema = z.object({
   }
 });
 
-// An empty value (e.g. `OPENROUTER_API_KEY=`) means "not set".
+// An empty value (e.g. `AI_API_KEY=`) means "not set".
 const provided = Object.fromEntries(Object.entries(process.env).filter(([, value]) => value !== ''));
 const parsed = EnvSchema.safeParse(provided);
 

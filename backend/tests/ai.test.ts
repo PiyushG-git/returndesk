@@ -10,7 +10,7 @@ function fakeAi(...answers: unknown[]) {
     model: 'fake/model',
     async completeJson({ name, user, schema }) {
       calls.push({ name, user });
-      return schema.parse(answers.shift());
+      return { value: schema.parse(answers.shift()), sawImages: true };
     },
   };
   setAiClientForTests(client);
@@ -73,6 +73,26 @@ describe('AI review (advisory)', () => {
     const detail = await api().get(`/api/return-requests/${reference}`).expect(200);
     expect(detail.body.data.status).toBe('IN_REVIEW');
     expect(detail.body.data.latestAiReview.id).toBe(res.body.data.id);
+  });
+
+  it('drops photo claims when the model could not see the photos', async () => {
+    const reference = await createInStatus('IN_REVIEW');
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+      'base64',
+    );
+    const { body } = await api().post(`/api/return-requests/${reference}/photos`).attach('photo', png, 'a.png').expect(201);
+    setAiClientForTests({
+      model: 'fake/text-only',
+      async completeJson({ schema }) {
+        const value = schema.parse(
+          review({ photoAssessments: [{ photoId: body.data.id, showsClaimedProblem: 'yes', description: 'x', manipulationRisk: 'low', manipulationSignals: [] }] }),
+        );
+        return { value, sawImages: false };
+      },
+    });
+    const res = await api().post(`/api/return-requests/${reference}/ai-review`).expect(201);
+    expect(res.body.data).toMatchObject({ photosAnalysed: false, photoAssessments: [] });
   });
 
   it('refuses to review a request that is already decided', async () => {

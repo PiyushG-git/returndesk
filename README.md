@@ -65,7 +65,7 @@ These were added after everything above worked, each with its own tests and comm
   can rate the outcome (1–5 stars + comment) once afterwards. Agent notes, agent names and contact
   details are never shown there. The agent sees the link and the feedback on the request page.
 - **AI suggestion (advisory).** On an undecided request, "Ask AI for a suggestion" sends the
-  request, notes and photos to a model through OpenRouter. The answer must match a strict JSON
+  request, notes and photos to a model through an OpenAI-compatible API (Groq in the deployment). The answer must match a strict JSON
   schema (validated with zod): recommendation, confidence, summary, a draft message for the
   customer, missing information, and for each photo whether it shows the claimed problem plus a
   visual "edited or AI-generated" risk. "Use this suggestion" opens the approve/reject dialog
@@ -152,7 +152,7 @@ npm run dev                  # http://localhost:3000
 | `TEST_DATABASE_URL` | Database used by `npm test` (created automatically) |
 | `STORAGE_DRIVER` | `local` (photos in `LOCAL_STORAGE_DIR`; development and tests) or `supabase` (production) |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_BUCKET` | Private Storage bucket for photos (server-side key only) |
-| `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | Optional AI features. Use a model that accepts images and JSON-schema output. Empty = AI off (the UI hides it) |
+| `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL` | Optional AI features through any OpenAI-compatible API (default Groq; OpenRouter works too). Use a model that accepts images and JSON-schema output, e.g. `qwen/qwen3.8-27b` on Groq. Empty key = AI off (the UI hides it) |
 
 Special characters in a database password must be URL-encoded (`@` → `%40`).
 
@@ -383,8 +383,11 @@ Honest list of what is missing or limited:
   (including 375 px), not with Playwright.
 - **Render free plan cold starts** (about 50 s after 15 minutes idle).
 - **Offset paging** would become slow on a very large table; keyset paging is the next step.
-- **AI with a live model:** the AI review and helper are tested end to end with a scripted fake
-  model. Quality with a real model depends on the model chosen in `OPENROUTER_MODEL`.
+- **AI quality depends on the model.** Automated tests use a scripted fake model. The live setup
+  (Groq, `qwen/qwen3.8-27b`) was checked by hand: a review took about 2 s and correctly flagged a
+  drawn test image as "a graphic, not a photograph" with high manipulation risk; helper commands
+  took about 0.3 s. If a model cannot take a photo, the review continues on text and camera data
+  and says the photos were not analysed.
 - **"AI-generated photo" detection is signals, not proof** (see above); a determined forger can
   strip or fake camera data.
 - **No rate limiting** on the public tracking and AI endpoints; next step before real use.

@@ -12,7 +12,7 @@ export const AssistantPlanSchema = z.strictObject({
   statuses: z.array(z.enum(REQUEST_STATUSES)).nullable().describe('For search: statuses mentioned, else null.'),
   resolution: z.enum(RESOLUTIONS).nullable(),
   refundAmount: z.string().nullable().describe('Decimal string such as "1499" or "1499.50", only if stated.'),
-  decisionReason: z.string().nullable().describe('A reason for the customer, only if the agent wrote one.'),
+  decisionReason: z.string().nullable().describe('The message for the customer, copied from the agent (see the rules).'),
   note: z.string().nullable().describe('For add_note: the note text exactly as the agent wants it.'),
 });
 

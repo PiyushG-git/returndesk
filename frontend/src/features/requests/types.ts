@@ -95,6 +95,8 @@ export interface AiReview {
     manipulationSignals: string[];
   }>;
   missingInformation: string[];
+  /** False when the model could not look at the photos (e.g. a text-only model). */
+  photosAnalysed?: boolean;
 }
 
 export interface ListMeta {

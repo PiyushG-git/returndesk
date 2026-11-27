@@ -66,14 +66,17 @@ export async function reviewRequest(reference: string, ctx: ActionContext) {
     user.push({ type: 'image', dataUrl: `data:${photo.contentType};base64,${data.toString('base64')}` });
   }
 
-  const review = sanitise(await ai.completeJson({ name: 'return_review', system: SYSTEM_PROMPT, user, schema: AiReviewSchema }), photos.map((p) => p.photo.id));
+  const answer = await ai.completeJson({ name: 'return_review', system: SYSTEM_PROMPT, user, schema: AiReviewSchema });
+  // If the model could not see the photos, it must not claim anything about them.
+  const photosAnalysed = answer.sawImages && photos.length > 0;
+  const review = sanitise(answer.value, photosAnalysed ? photos.map((p) => p.photo.id) : []);
 
   return prisma.requestAiReview.create({
     data: {
       requestId: request.id,
       model: ai.model,
       recommendation: review.recommendation,
-      result: review,
+      result: { ...review, photosAnalysed },
       requestedBy: ctx.actor.name,
     },
   });
