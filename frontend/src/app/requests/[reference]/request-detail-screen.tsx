@@ -5,6 +5,7 @@ import { type ReactNode, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Alert, EmptyState, Skeleton } from '@/components/ui/feedback';
 import { NotesPanel } from '@/features/notes';
+import { PhotosPanel } from '@/features/photos';
 import {
   getRequest,
   RequestActions,
@@ -99,6 +100,15 @@ export function RequestDetailScreen({ reference }: { reference: string }) {
         ) : (
           <RequestSummary request={request} />
         )}
+      </Section>
+
+      <Section title={`Photos (${request.photos.length})`}>
+        <PhotosPanel
+          uploadPath={`/api/return-requests/${request.reference}/photos`}
+          photos={request.photos}
+          canAdd={request.allowedActions.canAddPhotos}
+          onAdded={reload}
+        />
       </Section>
 
       <div className="grid gap-4 lg:grid-cols-2">

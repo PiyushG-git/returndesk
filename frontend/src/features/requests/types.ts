@@ -26,6 +26,7 @@ export interface AllowedActions {
   canEdit: boolean;
   canRemove: boolean;
   canAddNote: boolean;
+  canAddPhotos: boolean;
 }
 
 export interface RequestNote {
@@ -45,9 +46,29 @@ export interface HistoryEntry {
   createdAt: string;
 }
 
+export interface RequestPhoto {
+  id: number;
+  url: string;
+  contentType: string;
+  sizeBytes: number;
+  originalName: string | null;
+  source: 'AGENT' | 'CUSTOMER';
+  uploadedBy: string | null;
+  camera: {
+    hasCameraData: boolean;
+    make: string | null;
+    model: string | null;
+    takenAt: string | null;
+    software: string | null;
+    signals: string[];
+  };
+  createdAt: string;
+}
+
 export interface ReturnRequestDetail extends ReturnRequestSummary {
   allowedActions: AllowedActions;
   notes: RequestNote[];
+  photos: RequestPhoto[];
   history: HistoryEntry[];
 }
 

@@ -1,6 +1,6 @@
 import { getActorName } from './actor';
 
-const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000').replace(/\/$/, '');
+export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000').replace(/\/$/, '');
 
 /** Every failed call becomes one of these, carrying the server's code, message and field errors. */
 export class ApiError extends Error {
@@ -41,7 +41,8 @@ export async function apiFetch<T>(path: string, { method = 'GET', body, query, s
   }
 
   const headers: Record<string, string> = { Accept: 'application/json' };
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const isForm = body instanceof FormData;
+  if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
   const actor = getActorName();
   if (actor) headers['X-Actor-Name'] = actor;
 
@@ -50,7 +51,7 @@ export async function apiFetch<T>(path: string, { method = 'GET', body, query, s
     response = await fetch(url, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
       signal,
     });
   } catch (error) {
